@@ -649,5 +649,5 @@
     return { datos: DATA };
   }
 
-  root.KTB = { render: render, VERSION: '0.15.3' };
+  root.KTB = { render: render, VERSION: '0.15.4' };
 })(typeof window !== 'undefined' ? window : this);

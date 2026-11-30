@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.3';
+window.FRONT_VERSION = '0.15.4';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -204,13 +204,13 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 .pf .nvp{font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="xlsx-fill.js?v=0.15.3" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.3" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.3" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.3" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.3" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.3" charset="utf-8"></script>
-<script src="board.js?v=0.15.3" charset="utf-8"></script>
+<script src="xlsx-fill.js?v=0.15.4" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.4" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.4" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.4" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.4" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.4" charset="utf-8"></script>
+<script src="board.js?v=0.15.4" charset="utf-8"></script>
 </head>
 <body>
 
@@ -563,7 +563,8 @@ function roleCanView(v){
   if(v==='login'||v==='publico'||v==='curso') return true;
   if(!SESSION) return v==='editor' && !!(ED && ED.publico);
   if(v==='admin') return puedeAdministrar();
-  if(v==='contratistas'||v==='cursos') return esCap() || esSafety() || perm('verTodo');
+  if(v==='contratistas') return esCap() || esSafety() || perm('verTodo');
+  if(v==='cursos') return esCap() || esSafety() || perm('verTodo') || puedeAdministrar() || (SESSION && SESSION.user && SESSION.user.rol==='admin');
   if(v==='mcontr') return veMatrizContr();
   return ['home','matriz','analisis','eventos','kpi','editor'].includes(v);
 }
@@ -572,7 +573,8 @@ function configureRoleUI(){
   const adm = puedeAdministrar();
   $('nav-admin').style.display = adm ? '' : 'none';
   $('sec-gestion').style.display = adm ? '' : 'none';
-  ['nav-contratistas','nav-cursos'].forEach(id=>$(id).style.display = (esCap()||esSafety()||perm('verTodo')) ? '' : 'none');
+  $('nav-contratistas').style.display = (esCap()||esSafety()||perm('verTodo')) ? '' : 'none';
+  $('nav-cursos').style.display = (esCap()||esSafety()||perm('verTodo')||puedeAdministrar()||(SESSION&&SESSION.user&&SESSION.user.rol==='admin')) ? '' : 'none';
   $('nav-mcontr').style.display = veMatrizContr() ? '' : 'none';
   $('sec-contr').style.display = (esCap()||esSafety()||perm('verTodo')||veMatrizContr()) ? '' : 'none';
   if(soloIngles()){ LANG='en'; $('lang-switch').style.display='none'; }
@@ -1817,13 +1819,23 @@ async function renderKPI(){
 function pintarPlanoKPI(ev){
   const el = $('kp-plano'); if(!el) return;
   const incidentes = (ev||[]).filter(e=>e.clase==='COMUNICADO');
-  const conteo = {}; incidentes.forEach(e=>(e.zonas||[]).forEach(z=>conteo[z]=(conteo[z]||0)+1));
+  const idsValidos = new Set((window.KTLAYOUT && KTLAYOUT.zonas || []).map(z=>Number(z.id)));
+  const normalizar = e => {
+    let z = e.zonas;
+    if(typeof z === 'string'){ try{ z=JSON.parse(z); }catch(_){ z=z.split(/[;,|]/); } }
+    if(!Array.isArray(z)) z = z ? [z] : [];
+    return [...new Set(z.map(Number).filter(n=>Number.isInteger(n)&&idsValidos.has(n)))];
+  };
+  const conteo = {}; incidentes.forEach(e=>normalizar(e).forEach(z=>conteo[z]=(conteo[z]||0)+1));
   el.innerHTML = KF.layoutSVG([], conteo, false);
   const top = Object.entries(conteo).sort((a,b)=>b[1]-a[1]).slice(0,8);
-  const sinZona = incidentes.filter(e=>!(e.zonas||[]).length).length;
-  const resumen = top.length ? top.map(([z,n])=>KF.nombreZonaPlanta(z)+': '+n).join(' · ') : L('Sin incidentes con zona registrada en el año.','No incidents with a zone recorded this year.');
-  $('kp-plano-txt').innerHTML = esc(resumen) + (sinZona ? ` · <strong>${sinZona} ${esc(L('incidentes sin zona','incidents without a zone'))}</strong>` : '') + (esGestor() ? ` <button class="btn-g btn-sm" type="button" style="margin:6px 0 0 8px" onclick="abrirEditorDatosIndicadores(true)">${esc(L('Asignar zonas a históricos','Assign zones to historical records'))}</button>` : '');
-  el.querySelectorAll('[data-zona]').forEach(n=>{ n.style.cursor='pointer'; n.setAttribute('tabindex','0'); n.setAttribute('role','button'); n.setAttribute('aria-label',KF.nombreZonaPlanta(n.dataset.zona)+': '+(conteo[n.dataset.zona]||0)); });
+  const sinZona = incidentes.filter(e=>!normalizar(e).length);
+  const porArea = {}; sinZona.forEach(e=>{ const a=String(e.area||e.departamento||L('Sin área','No area')).trim(); porArea[a]=(porArea[a]||0)+1; });
+  const resumen = top.length ? top.map(([z,n])=>KF.nombreZonaPlanta(z)+': '+n).join(' · ') : L('No hay zonas explícitas asignadas a los incidentes de este periodo.','No explicit zones are assigned to incidents in this period.');
+  const areas = Object.entries(porArea).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([a,n])=>esc(a)+': '+n).join(' · ');
+  $('kp-plano-txt').innerHTML = esc(resumen) + ` · <strong>${incidentes.length-sinZona.length}/${incidentes.length}</strong> ${esc(L('eventos ubicados','events located'))}`
+    + (sinZona.length ? ` · <strong>${sinZona.length} ${esc(L('sin zona','without zone'))}</strong><div class="help" style="margin-top:5px">${esc(L('Áreas de los eventos sin zona (no se asignan automáticamente para evitar ubicaciones incorrectas):','Areas of events without a zone (not assigned automatically to avoid incorrect locations):'))} ${areas}</div>` : '')
+    + (esGestor() ? ` <button class="btn-g btn-sm" type="button" style="margin:6px 0 0 8px" onclick="abrirEditorDatosIndicadores(true)">${esc(L('Asignar zonas a históricos','Assign zones to historical records'))}</button>` : '');
 }
 // Edición de datos fuente desde Indicadores: reutiliza el formulario oficial de FO-014.
 // Los valores nunca se editan en el canvas; se actualiza el registro original de Eventos.
@@ -2187,9 +2199,22 @@ function pantallaAccesoCP(clave){
       ${fld(L('Número de Seguridad Social (NSS, 11 dígitos)','Social security number (NSS, 11 digits)'), inp('cp-nss', '', 'inputmode="numeric" autocomplete="off" maxlength="14" placeholder="12345678901"'))}
       ${fld(L('Nombre completo','Full name'), inp('cp-nombre', '', 'autocomplete="name"'))}
       <p class="help">${esc(L('Al iniciar el examen se te pedirá una foto con la cámara para verificar tu identidad. Solo la ve el personal de Safety.','When you start the exam you will be asked for a photo with the camera to verify your identity. Only Safety staff can see it.'))}</p>
-      <div><button class="btn-p" type="button" id="btn-acceso" onclick="entrarCapacitacion()"><i class="fas fa-right-to-bracket" style="margin-right:6px"></i>${esc(L('Entrar a la capacitación','Enter training'))}</button></div></div></section>`;
+      <div><button class="btn-p" type="button" id="btn-acceso" onclick="entrarCapacitacion()"><i class="fas fa-right-to-bracket" style="margin-right:6px"></i>${esc(L('Entrar a la capacitación','Enter training'))}</button></div>
+      ${puedeCapacitacionInterna()?`<div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px"><p class="help" style="margin-bottom:8px">${esc(L('Personal KTMEX autorizado: puedes revisar el curso y presentar el examen con tu sesión, sin registrar un contratista.','Authorized KTMEX staff: review the course and take the exam with your account, without registering a contractor.'))}</p><button class="btn-g" type="button" onclick="entrarCapacitacionInterna()"><i class="fas fa-user-shield" style="margin-right:6px"></i>${esc(L('Entrar como personal interno','Enter as internal staff'))}</button></div>`:''}
+      </div></section>`;
   setTimeout(()=>{ const x = $(clave ? 'cp-nss' : 'cp-clave'); if(x) x.focus(); }, 50);
 }
+const puedeCapacitacionInterna = () => !!SESSION && (esCap() || puedeAdministrar() || (SESSION.user && SESSION.user.rol==='admin'));
+async function entrarCapacitacionInterna(){
+  if(!puedeCapacitacionInterna()){ toast(L('Acceso exclusivo para administración y capacitación.','Access restricted to administration and training.'),'err'); return; }
+  const u = SESSION.user || {};
+  CP = { interno:true, token:tok(), nombre:u.nombre||u.username, empresa:'KTMEX · Personal interno', nss:'INTERNO:'+u.username,
+    acceso:null, cursos:[], curso:null, leidos:{}, examen:null, leidosInternos:{} };
+  const r = await api({action:'cursosPublicos', token:tok()});
+  if(!r || !r.success){ CP=null; toast((r&&r.error)||'Error','err'); return; }
+  CP.cursos = r.cursos || []; listaCursosCP();
+}
+const datosAccesoCurso = extra => Object.assign({}, extra||{}, CP && CP.interno ? {token:CP.token} : {acceso:CP&&CP.acceso});
 async function entrarCapacitacion(){
   const b = $('btn-acceso'); if(b) b.disabled = true;
   try{
@@ -2201,8 +2226,8 @@ async function entrarCapacitacion(){
     listaCursosCP();
   } finally { const x = $('btn-acceso'); if(x) x.disabled = false; }
 }
-function salirCapacitacion(){ cerrarInteractivo(); guardarAcceso(null); CP = null; showView('publico'); }
-const datosCP = () => `<section class="card" style="padding:14px 18px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between"><div style="display:flex;flex-wrap:wrap;gap:6px 22px"><span><span class="help">${esc(L('Nombre','Name'))}</span><br><strong class="no-i18n">${esc(CP.nombre)}</strong></span><span><span class="help">${esc(L('Compañía','Company'))}</span><br><strong class="no-i18n">${esc(CP.empresa)}</strong></span><span><span class="help">NSS</span><br><strong class="mono">${esc(CP.nss)}</strong></span></div><button class="btn-g btn-sm" type="button" onclick="salirCapacitacion()">${esc(L('No soy yo / salir','Not me / exit'))}</button></section>`;
+function salirCapacitacion(){ const interno=!!(CP&&CP.interno); cerrarInteractivo(); if(!interno) guardarAcceso(null); CP = null; showView(interno?'home':'publico'); }
+const datosCP = () => `<section class="card" style="padding:14px 18px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between"><div style="display:flex;flex-wrap:wrap;gap:6px 22px"><span><span class="help">${esc(L('Nombre','Name'))}</span><br><strong class="no-i18n">${esc(CP.nombre)}</strong></span><span><span class="help">${esc(L('Compañía','Company'))}</span><br><strong class="no-i18n">${esc(CP.empresa)}</strong></span>${CP.interno?'':`<span><span class="help">NSS</span><br><strong class="mono">${esc(CP.nss)}</strong></span>`}</div><button class="btn-g btn-sm" type="button" onclick="salirCapacitacion()">${esc(L('No soy yo / salir','Not me / exit'))}</button></section>`;
 function listaCursosCP(){
   $('curso-body').innerHTML = cabecera(L('Capacitación para contratistas','Contractor training'), L('Elige tu curso. Lee todos los temas y después presenta el examen cronometrado.','Choose your course. Read all topics, then take the timed exam.'), `<button class="btn-g btn-sm" type="button" onclick="salirCapacitacion()">${esc(L('Salir','Exit'))}</button>`)
     + datosCP()
@@ -2218,7 +2243,7 @@ const ejsPendientes = t => ejsTema(t).filter(e => !(CP.ej[e.id] && CP.ej[e.id].d
 async function audioCurso(clave){
   if(!(CP.curso.audios||[]).includes(clave)) return null;
   if(CP.audio[clave]) return CP.audio[clave];
-  const r = await api({action:'cursoAudio', cursoId:CP.curso.id, clave, acceso:CP.acceso}); return (CP.audio[clave] = r && r.success ? r.dataUrl : null);
+  const r = await api(Object.assign({action:'cursoAudio', cursoId:CP.curso.id, clave}, datosAccesoCurso())); return (CP.audio[clave] = r && r.success ? r.dataUrl : null);
 }
 async function escucharTema(i){ const t = CP.curso.temas[i]; const a = await audioCurso('t'+i); if(window.KEJ) KEJ.hablar(t.narracion||t.contenido||t.titulo, a); }
 function pintarCursoPublico(){
@@ -2257,7 +2282,7 @@ function pintarEjercicio(el, e, imagen){
 }
 async function diapositiva(n){
   if(CP.sl[n]) return CP.sl[n];
-  const r = await api({action:'cursoDiapositiva', cursoId:CP.curso.id, n, acceso:CP.acceso}); if(!r || !r.success) throw new Error((r&&r.error)||'Error');
+  const r = await api(Object.assign({action:'cursoDiapositiva', cursoId:CP.curso.id, n}, datosAccesoCurso())); if(!r || !r.success) throw new Error((r&&r.error)||'Error');
   return (CP.sl[n] = r.dataUrl);
 }
 async function mostrarDiap(i){
@@ -2312,7 +2337,7 @@ function mostrarFotoTomada(foto, mini){
 async function confirmarFotoExamen(){
   if(!CAM || !CAM.foto) return; const foto = CAM.foto, mini = CAM.mini;
   $('cam-ok').disabled = true;
-  const r = await api({action:'cursoIniciar', cursoId:CP.curso.id, acceso:CP.acceso, foto, fotoMini:mini});
+  const r = await api(Object.assign({action:'cursoIniciar', cursoId:CP.curso.id, foto, fotoMini:mini}, datosAccesoCurso()));
   const b = $('cam-ok'); if(b) b.disabled = false;
   if(!r.success){ toast(r.error,'err'); if(/acceso|clave/i.test(r.error||'')){ pararCamara(); closeModal('m-gen'); guardarAcceso(null); pantallaAccesoCP(''); } return; }
   pararCamara(); closeModal('m-gen');
@@ -2345,7 +2370,7 @@ let CI = { html:{}, estado:null, t:null };
 async function abrirInteractivo(){
   const c = CP.curso; cerrarInteractivo();
   $('curso-body').innerHTML = `<p class="help">${esc(L('Cargando el curso…','Loading the course…'))}</p>`;
-  const [h, a] = await Promise.all([ CI.html[c.id] ? Promise.resolve({success:true, html:CI.html[c.id]}) : api({action:'cursoInteractivo', cursoId:c.id, acceso:CP.acceso}), api({action:'cursoAvance', cursoId:c.id, acceso:CP.acceso}) ]);
+  const [h, a] = await Promise.all([ CI.html[c.id] ? Promise.resolve({success:true, html:CI.html[c.id]}) : api(Object.assign({action:'cursoInteractivo', cursoId:c.id}, datosAccesoCurso())), api(Object.assign({action:'cursoAvance', cursoId:c.id}, datosAccesoCurso())) ]);
   const err = (!h||!h.success) ? h : (!a||!a.success) ? a : null;
   if(err){ toast((err&&err.error)||'Error','err'); if(/acceso|clave/i.test((err&&err.error)||'')){ guardarAcceso(null); return pantallaAccesoCP(''); } return listaCursosCP(); }
   CI.html[c.id] = h.html; CI.estado = a;
@@ -2361,7 +2386,7 @@ window.addEventListener('message', e => {
   const f = $('ci-frame'); if(!f || e.source !== f.contentWindow) return; const d = e.data || {};
   if(d.ktmex === 'listo' && CI.estado) f.contentWindow.postMessage(Object.assign({ktmex:'estado'}, CI.estado), '*');
   if(d.ktmex === 'avance' && CI.estado){ CI.estado.modulos = d.modulos||[]; CI.estado.actividades = d.actividades||[];
-    clearTimeout(CI.t); CI.t = setTimeout(async ()=>{ const r = await api({action:'cursoAvanceGuardar', cursoId:CP.curso.id, acceso:CP.acceso, modulos:CI.estado.modulos, actividades:CI.estado.actividades});
+    clearTimeout(CI.t); CI.t = setTimeout(async ()=>{ const r = await api(Object.assign({action:'cursoAvanceGuardar', cursoId:CP.curso.id, modulos:CI.estado.modulos, actividades:CI.estado.actividades}, datosAccesoCurso()));
       if(r && !r.success){ toast(r.error,'err'); if(/acceso|clave/i.test(r.error||'')){ cerrarInteractivo(); guardarAcceso(null); pantallaAccesoCP(''); } } }, 700); }
   if(d.ktmex === 'examen'){ cerrarInteractivo(); CP.leidos = {}; CP.examen = null;
     $('curso-body').innerHTML = cabecera(CP.curso.titulo, L('Examen final','Final exam'), '') + datosCP() + `<section class="card" style="padding:18px"><p>${esc(L('Antes de empezar te pediremos una foto con la cámara.','Before starting we will ask for a camera photo.'))}</p><div class="toolbar" style="margin-top:12px"><button class="btn-p" type="button" onclick="iniciarExamen()">${esc(L('Tomar foto e iniciar','Take photo and start'))}</button><button class="btn-g" type="button" onclick="abrirInteractivo()">${esc(L('Volver al curso','Back to the course'))}</button></div></section>`; }
@@ -2383,6 +2408,9 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
+  '0.15.4': [ L('La clave de capacitación de cada empresa ahora aparece en las tarjetas, perfiles y tabla de la Matriz de contratistas, con su vigencia.','Each company training key now appears in Contractor Matrix cards, profiles and table, with its expiry.'),
+    L('El layout de incidentes normaliza los IDs de zona y muestra eventos ubicados, eventos sin zona y sus áreas; no inventa ubicaciones a partir de áreas generales.','The incident layout normalizes zone IDs and shows located events, events without zones and their areas; it does not guess locations from broad areas.'),
+    L('Administración y usuarios con permiso capacitación pueden revisar los cursos y presentar exámenes con su sesión KTMEX, sin registrar un contratista.','Administrators and users with the training permission can review courses and take exams with their KTMEX session, without registering a contractor.') ],
   '0.15.3': [ L('Indicadores y Board de incidentes consolidados en una sola ventana. Se eliminaron gráficas duplicadas de mes, área, tipo y turno.','Indicators and Incident Board consolidated into one window. Duplicate month, area, type and shift charts were removed.'),
     L('Nuevo botón para editar registros fuente desde Indicadores; los cambios se guardan en Eventos y actualizan las gráficas.','New button to edit source records from Indicators; changes are saved to Events and refresh the charts.'),
     L('El mapa identifica incidentes por zona y permite abrir los históricos sin ubicación para asignarles manualmente las zonas del plano.','The map identifies incidents by zone and lets users open historical records without a location to assign plant zones manually.') ],
