@@ -2378,16 +2378,26 @@ let CI = { html:{}, estado:null, t:null };
 async function abrirInteractivo(){
   const c = CP.curso; cerrarInteractivo();
   $('curso-body').innerHTML = `<p class="help">${esc(L('Cargando el curso…','Loading the course…'))}</p>`;
-  const [h, a] = await Promise.all([ CI.html[c.id] ? Promise.resolve({success:true, html:CI.html[c.id]}) : api(Object.assign({action:'cursoInteractivo', cursoId:c.id}, datosAccesoCurso())), api(Object.assign({action:'cursoAvance', cursoId:c.id}, datosAccesoCurso())) ]);
+  // SGS-TR-02 se publica como HTML independiente en GitHub Pages.
+  // El avance y el examen siguen usando las acciones oficiales del servidor Safety.
+  const usaGitHub = /SGS-TR-02/i.test(String(c.titulo || '')) ||
+    /inducci[oó]n de seguridad, higiene y medio ambiente para contratistas/i.test(String(c.titulo || ''));
+  const urlCursoGitHub = new URL('./subir-en-capacitacion/curso-induccion-contratistas.html?v=0.15.6', window.location.href).href;
+  const tareaHtml = usaGitHub
+    ? Promise.resolve({success:true, url:urlCursoGitHub})
+    : (CI.html[c.id] ? Promise.resolve({success:true, html:CI.html[c.id]}) : api(Object.assign({action:'cursoInteractivo', cursoId:c.id}, datosAccesoCurso())));
+  const [h, a] = await Promise.all([tareaHtml, api(Object.assign({action:'cursoAvance', cursoId:c.id}, datosAccesoCurso()))]);
   const err = (!h||!h.success) ? h : (!a||!a.success) ? a : null;
   if(err){ toast((err&&err.error)||'Error','err'); if(/acceso|clave/i.test((err&&err.error)||'')){ guardarAcceso(null); return pantallaAccesoCP(''); } return listaCursosCP(); }
-  CI.html[c.id] = h.html; CI.estado = a;
+  if (!usaGitHub) CI.html[c.id] = h.html;
+  CI.estado = a;
   const ov = document.createElement('div'); ov.id = 'ci-ov';
   ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:#fff;display:flex;flex-direction:column';
   ov.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:#0B1730;color:#fff;font-size:.8rem;padding-top:max(6px,env(safe-area-inset-top))"><button class="btn-g btn-sm" type="button" onclick="cerrarInteractivo();listaCursosCP()">← ${esc(L('Cursos','Courses'))}</button><span class="no-i18n" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(CP.nombre)} · ${esc(CP.empresa)} · NSS ${esc(CP.nss)}</span><button class="btn-g btn-sm" type="button" onclick="cerrarInteractivo();salirCapacitacion()">${esc(L('Salir','Exit'))}</button></div>
     <iframe id="ci-frame" title="${esc(c.titulo)}" sandbox="allow-scripts allow-popups allow-modals" style="flex:1;border:0;width:100%"></iframe>`;
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-  $('ci-frame').srcdoc = h.html;
+  if (usaGitHub) $('ci-frame').src = h.url;
+  else $('ci-frame').srcdoc = h.html;
 }
 function cerrarInteractivo(){ const o = $('ci-ov'); if(o) o.remove(); document.body.style.overflow = ''; }
 window.addEventListener('message', e => {

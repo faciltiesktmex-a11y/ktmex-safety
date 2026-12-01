@@ -676,6 +676,7 @@ img{max-width:100%}
     const xs = (D.clavesEmpresa || []).filter(x => normEmpresaKey(x.nombre) === k);
     return xs.length === 1 ? xs[0] : (xs.find(x => normEmpresaKey(x.nombre).includes(k) || k.includes(normEmpresaKey(x.nombre))) || null);
   };
+  window.__claveEmpresaInfo = claveEmpresaInfo;
   const store = Object.assign({}, D);
   let params = {}; const draws = new Map(); const onData = []; let queued = false;
   const dash = {
@@ -910,8 +911,8 @@ dash.draw('matriz', (tb) => {
   sortRows(rows.filter((r) => !q || r.empresa.toLowerCase().includes(q))).forEach((r) => {
     const tr = document.createElement('tr'); tr.dataset.key = r.empresa;
     if (sel === r.empresa) tr.className = 'sel';
-    const keyInfo = claveEmpresaInfo(r.empresa);
-    const cells = [r.empresa, keyInfo && keyInfo.clave ? keyInfo.clave + (keyInfo.vigencia ? ' · ' + keyInfo.vigencia : '') : (D.clavesEmpresa && D.clavesEmpresa.length ? 'Sin clave' : 'No disponible'), fmtN(r.registros), fmtN(r.aprobados), fmtN(r.no_aprobados), fmtN(r.pendientes), r.pct_aprobado.toFixed(1) + '%', fmtN(r.aprobados_sin_dc3)];
+    const keyInfo = window.__claveEmpresaInfo(r.empresa);
+    const cells = [r.empresa, keyInfo && keyInfo.clave ? keyInfo.clave + (keyInfo.vigencia ? ' · ' + keyInfo.vigencia : '') : ((D.clavesEmpresa || []).length ? 'Pendiente de generar' : 'Sin permiso para consultar'), fmtN(r.registros), fmtN(r.aprobados), fmtN(r.no_aprobados), fmtN(r.pendientes), r.pct_aprobado.toFixed(1) + '%', fmtN(r.aprobados_sin_dc3)];
     cells.forEach((t, i) => {
       const td = document.createElement('td'); td.textContent = t;
       if (i > 0) td.className = 'num';
@@ -1125,14 +1126,15 @@ dash.draw('home-grid', (el) => {
     const chips = el_('div', 'tpf-chips');
     chips.appendChild(r.no_aprobados ? el_('span', 'load-chip crit', 'Con no aprobados') : (r.pendientes || r.aprobados_sin_dc3) ? el_('span', 'load-chip warn', 'Con pendientes') : el_('span', 'load-chip ok', 'Al día'));
     id.append(el_('b', null, r.empresa), sub, chips); hd.append(empAvatarG(r.empresa), id); c.appendChild(hd);
-    const keyInfo = claveEmpresaInfo(r.empresa);
-    { const keyLine = el_('div', 'tpf-row key-training-row');
-      const keyLabel = el_('span', null, 'Clave de capacitación');
-      const keyText = keyInfo && keyInfo.clave ? keyInfo.clave : ((D.clavesEmpresa || []).length ? 'Pendiente de generar' : 'No disponible para este perfil');
-      const keyValue = el_('b', null, keyText + (keyInfo && keyInfo.vigencia ? ' · ' + keyInfo.vigencia : ''));
-      keyValue.style.fontFamily = 'var(--mono, monospace)';
-      if (!(keyInfo && keyInfo.clave)) keyValue.style.color = 'var(--fg-muted)';
-      keyLine.append(keyLabel, keyValue); c.appendChild(keyLine);
+    const keyInfo = window.__claveEmpresaInfo(r.empresa);
+    {
+      const keyLine = el_('div', 'tpf-row');
+      const puedeVerClaves = Array.isArray(D.clavesEmpresa) && D.clavesEmpresa.length > 0;
+      const keyText = keyInfo && keyInfo.clave
+        ? String(keyInfo.clave) + (keyInfo.vigencia ? ' · Vigente hasta ' + keyInfo.vigencia : '')
+        : (keyInfo && keyInfo.activo === false ? 'Empresa inactiva' : (puedeVerClaves ? 'Pendiente de generar' : 'Sin permiso para consultar'));
+      keyLine.append(el_('span', null, 'Clave de capacitación'), el_('b', null, keyText));
+      c.appendChild(keyLine);
     }
     const row = el_('div', 'tpf-row'); row.appendChild(el_('span', null, 'Aprobación'));
     const pb = el_('b'); pb.append(mark(el_('span', null, r.pct_aprobado.toFixed(1)), 'por_empresa', 'pct_aprobado', wEmp(r.empresa)), document.createTextNode('%')); row.appendChild(pb); c.appendChild(row);
@@ -1198,8 +1200,24 @@ const acc = (title, sub, chip, body) => {
 };
 const EXAM_SVG = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 3 30 27.5H2L16 3Z" fill="#e53935" stroke="#e53935" stroke-width="3" stroke-linejoin="round"/><path d="M9 22c0-4.6 3.1-7.8 7-7.8s7 3.2 7 7.8Z" fill="#fff"/><path d="M13.2 15.2v6.6M18.8 15.2v6.6" stroke="#e53935" stroke-width="1.3"/><rect x="7" y="21.6" width="18" height="2.4" rx="1.2" fill="#fff"/></svg>';
 const examBadge = (txt, mini) => { const s = el_('span', mini ? 'exam-badge mini' : 'exam-badge'); s.innerHTML = EXAM_SVG; s.dataset.tip = txt; s.tabIndex = 0; s.setAttribute('role', 'img'); s.setAttribute('aria-label', txt); return s; };
-const examNames = (R) => { const m = new Map(); R.forEach((r) => { if (r.tipo === 'Examen') m.set(r.nombre.toLowerCase(), r.nombre); }); return m; };
-const examPeople = (empresa) => { const R = ok('registros') || []; const m = new Map(); R.forEach((r) => { if (r.empresa === empresa && r.tipo === 'Examen') m.set(r.nombre.toLowerCase(), r.nombre); }); return [...m.values()].sort((a, b) => a.localeCompare(b)); };
+const examNames = (R) => {
+  const m = new Map();
+  (Array.isArray(R) ? R : []).forEach((r) => {
+    const nombre = String((r && (r.nombre || r.trabajador || r.persona)) || '').trim();
+    if (r && r.tipo === 'Examen' && nombre) m.set(nombre.toLocaleLowerCase(), nombre);
+  });
+  return m;
+};
+const examPeople = (empresa) => {
+  const R = ok('registros') || [], m = new Map(), empKey = String(empresa || '').trim().toLocaleLowerCase();
+  (Array.isArray(R) ? R : []).forEach((r) => {
+    if (!r || r.tipo !== 'Examen') return;
+    const nombre = String(r.nombre || r.trabajador || r.persona || '').trim();
+    const empresaR = String(r.empresa || r.compania || r.empresaNombre || '').trim().toLocaleLowerCase();
+    if (nombre && empresaR === empKey) m.set(nombre.toLocaleLowerCase(), nombre);
+  });
+  return [...m.values()].sort((a, b) => a.localeCompare(b));
+};
 const EXAM_TXT = 'Hizo examen de seguridad industrial';
 const recLabel = (r) => 'Registro ' + r.n + (r.fecha ? ' · ' + r.fecha : '');
 const noteList = (items, empty) => {
@@ -1222,7 +1240,7 @@ dash.draw('emp-view', (el) => {
   const rt = el_('div', 'role-text');
   rt.append(el_('span', 'role-sub', 'Contratista'), el_('span', 'role-name', name));
   head.append(empAvatarG(name, 'lg'), rt); el.appendChild(head);
-  const keyInfo = claveEmpresaInfo(name);
+  const keyInfo = window.__claveEmpresaInfo(name);
   const keyCard = el_('section', 'sec-box');
   keyCard.style.marginTop = '12px'; keyCard.style.padding = '12px 14px';
   const keyTitle = el_('b', null, 'Clave de capacitación');
