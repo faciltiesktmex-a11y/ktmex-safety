@@ -159,5 +159,5 @@
     }
     host.innerHTML = '';
   }
-  root.KEJ = { render, hablar, callar, hayVoz, VERSION: '0.15.4' };
+  root.KEJ = { render, hablar, callar, hayVoz, VERSION: '0.15.5' };
 })(typeof window !== 'undefined' ? window : this);

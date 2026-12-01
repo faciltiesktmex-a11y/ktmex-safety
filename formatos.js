@@ -407,5 +407,5 @@
   }
   const nombreZonaPlanta = id => { const z = root.KTLAYOUT && root.KTLAYOUT.zonas.find(x=>x.id===Number(id)); return z ? z.n : String(id); };
 
-  root.KF = { VERSION:'0.15.4', GRUPOS_CUERPO, grupoDeZona, zonasDeGrupo, gruposDeEvento, zonasDeEvento, MAESTROS, HOJAS, JSA_SEV, JSA_PROB, JSA_CAT, jsaPuntaje, JRA, desdeMatriz, generar, descargar, vista, mostrar, cuerpoSVG, ZONAS_CUERPO, nombreZona, zonasDeRiesgo, layoutSVG, nombreZonaPlanta, bi, fechaMx, r2, _spec:{specJSA,specJRA,specCOM,specALE}, maestro };
+  root.KF = { VERSION:'0.15.5', GRUPOS_CUERPO, grupoDeZona, zonasDeGrupo, gruposDeEvento, zonasDeEvento, MAESTROS, HOJAS, JSA_SEV, JSA_PROB, JSA_CAT, jsaPuntaje, JRA, desdeMatriz, generar, descargar, vista, mostrar, cuerpoSVG, ZONAS_CUERPO, nombreZona, zonasDeRiesgo, layoutSVG, nombreZonaPlanta, bi, fechaMx, r2, _spec:{specJSA,specJRA,specCOM,specALE}, maestro };
 })(typeof window!=='undefined'?window:globalThis);
