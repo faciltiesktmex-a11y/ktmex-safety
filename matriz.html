@@ -996,7 +996,12 @@ const GIROS = [
 ];
 const GIRO_BY = {}; GIROS.forEach((g) => g.e.forEach((n) => { GIRO_BY[n] = g.k; }));
 let GIRO_OVR = Object.assign({}, (window.__MATRIZ && window.__MATRIZ.giros) || {});
-const giroOf = (name) => GIRO_OVR[name] || GIRO_BY[name] || 'pendiente';
+const giroOf = (name) => {
+  const raw = (GIRO_OVR && GIRO_OVR[name]) || (GIRO_BY && GIRO_BY[name]) || 'pendiente';
+  // La base histórica puede contener claves de giro de catálogos anteriores.
+  // Solo se aceptan claves existentes; cualquier valor obsoleto se muestra como pendiente.
+  return Array.isArray(GIROS) && GIROS.some((g) => g && g.k === raw) ? raw : 'pendiente';
+};
 const giroSave = () => { if (SYS && SYS.guardarGiros) SYS.guardarGiros(GIRO_OVR); };
 const giroRedraw = () => ['home-grid', 'home-count', 'emp-view'].forEach((n) => dash.draw(n));
 const giroClose = () => { const o = document.getElementById('giro-pick'); if (o) o.remove(); document.removeEventListener('keydown', giroEsc, true); };
@@ -1018,7 +1023,7 @@ const giroPick = (name, anchor) => {
   setTimeout(() => { document.addEventListener('click', function f(e) { if (!m.contains(e.target)) { giroClose(); document.removeEventListener('click', f); } }); }, 0);
   document.addEventListener('keydown', giroEsc, true); const f1 = m.querySelector('.on') || m.querySelector('button'); if (f1) f1.focus();
 };
-const giroDef = (k) => GIROS.find((g) => g.k === k);
+const giroDef = (k) => GIROS.find((g) => g && g.k === k) || GIROS.find((g) => g && g.k === 'pendiente') || { k: 'pendiente', t: 'Giro por confirmar', ic: '<circle cx="12" cy="12" r="8"/>' };
 const giroSvg = (k, px) => '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + giroDef(k).ic + '</svg>';
 let GIRO_F = '';
 const giroChip = (name) => { const k = giroOf(name), c = el_('span', 'giro-chip' + (k === 'pendiente' ? ' off' : '')); c.innerHTML = giroSvg(k, 11); c.appendChild(document.createTextNode(giroDef(k).t)); return c; };

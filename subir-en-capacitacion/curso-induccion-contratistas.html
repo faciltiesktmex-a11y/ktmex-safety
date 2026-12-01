@@ -231,12 +231,6 @@ main{min-width:0;padding-block:28px 80px;padding-left:max(16px,env(safe-area-ins
 .panel .err b{color:var(--bad)}
 .pair{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 
-.hunt-box{border-radius:8px;overflow:auto;-webkit-overflow-scrolling:touch}
-.hunt-box.zoom .lg{width:200%;max-width:none}
-.lg.hunt{cursor:crosshair}
-.lg.hunt .mk{width:26px;height:26px;font-size:12px;border-width:2px}
-.lg.hunt .mk::after{display:none}
-.lg.hunt .mk.seen{background:#2E5597}
 /* quiz show */
 .qs-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .qs-file{display:flex;gap:6px;align-items:center;font-size:14px}
@@ -406,7 +400,8 @@ main{min-width:0;padding-block:28px 80px;padding-left:max(16px,env(safe-area-ins
     <h4>Contenido del curso</h4>
     <ul class="nav" id="nav"></ul>
     <div class="rail-foot">
-      <span>Tu avance se guarda en KTMEX: puedes seguir en otro momento o en otro celular entrando con la clave de tu compañía y tu NSS.</span>
+      <label><input type="checkbox" id="unlockAll"> Modo revisión: desbloquear todo</label>
+      <button class="linkbtn" id="resetBtn">Reiniciar mi avance</button>
       <span class="doc-code">Basado en SGS-TR-02 · Revisión 03</span>
     </div>
   </nav>
@@ -423,11 +418,23 @@ const IMG=n=>IMGS[n]||'';
 
 /* ------------------------------------------------------------------ state */
 const KEY='ktmex-induccion-v1';
-/* v0.14 KTMEX Safety: dentro del sistema el avance se guarda en el servidor (por NSS) a través de la página que contiene el curso. */
-const PUENTE=window.parent!==window;let SRV={examen:{},totalPreguntas:13,minimo:80};
 const S={done:new Set(),mods:new Set(),unlockAll:false,exam:{attempts:0,last:null,passed:false,blocked:false,name:'',company:'',date:''}};
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){S.done=new Set(d.done||[]);S.mods=new Set(d.mods||[]);S.unlockAll=!!d.unlockAll;Object.assign(S.exam,d.exam||{})}}catch(e){}}
-function save(){if(PUENTE){try{parent.postMessage({ktmex:'avance',modulos:[...S.mods],actividades:[...S.done]},'*')}catch(e){}return}try{localStorage.setItem(KEY,JSON.stringify({done:[...S.done],mods:[...S.mods],exam:S.exam}))}catch(e){}}
+function notifyKTMEX(type, extra={}){
+  try { if (window.parent && window.parent !== window) window.parent.postMessage(Object.assign({ktmex:type}, extra), '*'); } catch(e) {}
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify({done:[...S.done],mods:[...S.mods],unlockAll:S.unlockAll,exam:S.exam}))}catch(e){}
+  // El avance del curso se guarda también en el backend de Safety.
+  notifyKTMEX('avance',{modulos:[...S.mods],actividades:[...S.done]});
+}
+window.addEventListener('message',(ev)=>{
+  const d=ev.data||{}; if(d.ktmex!=='estado') return;
+  if(Array.isArray(d.modulos)) S.mods=new Set(d.modulos);
+  if(Array.isArray(d.actividades)) S.done=new Set(d.actividades);
+  try{localStorage.setItem(KEY,JSON.stringify({done:[...S.done],mods:[...S.mods],unlockAll:S.unlockAll,exam:S.exam}))}catch(e){}
+  try{go()}catch(e){}
+});
 
 /* ------------------------------------------------------------------ course content */
 const PERMISOS=[
@@ -476,37 +483,15 @@ const MODS=[
  {type:'flashcards',title:'Acto inseguro o condición insegura',lead:'Toca cada tarjeta para ver la definición.',cards:[
    {f:'Acto inseguro',img:'acto',b:'<b>Lo que hace la persona.</b><br>Acciones del trabajador que omiten o violan un método de trabajo o una medida definida como segura. Ejemplo: operar una máquina sin sus guardas.'},
    {f:'Condición insegura',img:'condicion',b:'<b>Cómo está el entorno.</b><br>Condiciones físicas del lugar de trabajo que no cumplen con las medidas de seguridad. Ejemplo: barriles, cables y derrames en el piso.'}]},
- {type:'hunt',k:'Actividad 2',title:'Caza de riesgos en planta',meta:20,minA:8,minC:8,inst:'En esta planta hay 30 riesgos escondidos (13 actos y 17 condiciones inseguras). Toca la imagen donde veas un riesgo y decide si es un acto o una condición. Encuentra y clasifica bien al menos 20, con mínimo 8 actos y 8 condiciones.',img:'planta',spots:[
-   {"x": 5, "y": 9, "w": 8, "h": 11, "a": "acto", "t": "Persona transportada en el montacargas", "e": "Viajar en un montacargas como pasajero es una decisión de la persona. Solo viaja el operador autorizado."},
-   {"x": 4, "y": 33, "w": 9, "h": 22, "a": "acto", "t": "Trabajo en altura sin protección", "e": "El trabajador decide subirse a una tabla entre escaleras sin arnés ni línea de vida. Es sanción A."},
-   {"x": 29, "y": 39, "w": 9, "h": 10, "a": "condicion", "t": "Bidones químicos sin contención", "e": "Recipientes con químicos en el piso, sin charola ni etiqueta visible: es una condición del entorno."},
-   {"x": 22, "y": 53, "w": 12, "h": 8, "a": "condicion", "t": "Residuos y piezas tiradas en el piso", "e": "El piso con material regado es una condición insegura que provoca tropiezos."},
-   {"x": 37, "y": 47, "w": 8, "h": 8, "a": "condicion", "t": "Abertura en el piso sin protección", "e": "Un hueco sin barandal ni tapa es una condición física insegura."},
-   {"x": 76, "y": 41, "w": 6, "h": 14, "a": "acto", "t": "Persona junto a una carga suspendida", "e": "Pararse bajo o junto a una carga izada es un acto inseguro. El área de izaje se delimita."},
-   {"x": 47, "y": 69, "w": 8, "h": 10, "a": "acto", "t": "Soldadura sin careta", "e": "Soldar sin protección facial es un acto inseguro: el trabajador omite su EPP."},
-   {"x": 30, "y": 89, "w": 14, "h": 8, "a": "condicion", "t": "Tubos atravesados en el pasillo", "e": "Material sobre el pasillo es una condición insegura. Se reporta y se retira."},
-   {"x": 16.6, "y": 3.7, "w": 5.5, "h": 7.5, "a": "condicion", "t": "Vidrio roto en la ventana", "e": "Un vidrio roto puede caer o cortar. Se reporta, se delimita el área y se reemplaza."},
-   {"x": 71.4, "y": 9.6, "w": 5.5, "h": 10, "a": "condicion", "t": "Extintor tapado por material", "e": "Las cajas bloquean el acceso al extintor. El equipo contra incendio siempre debe estar libre: bloquearlo es sanción A."},
-   {"x": 97.9, "y": 10.6, "w": 5.5, "h": 7.5, "a": "condicion", "t": "Herramienta sobre la estructura", "e": "Un desarmador olvidado en lo alto puede caer sobre alguien. Las herramientas se recogen al terminar."},
-   {"x": 11.3, "y": 11.0, "w": 7, "h": 14, "a": "condicion", "t": "Manguera contra incendio obstruida", "e": "El montacargas estacionado frente al hidrante impide usar la manguera en una emergencia. El equipo contra incendio debe estar libre."},
-   {"x": 55.6, "y": 11.9, "w": 6, "h": 11, "a": "acto", "t": "Persona metida en la máquina en operación", "e": "Meter el cuerpo a una máquina que está trabajando, sin aplicar LOTO, es un acto inseguro grave: puede causar atrapamiento."},
-   {"x": 46.3, "y": 20.7, "w": 5.5, "h": 7.5, "a": "acto", "t": "Zapatos de tacón en piso de planta", "e": "Entrar a la planta con tacones en lugar de zapato de seguridad es un acto inseguro: sin EPP no hay ingreso."},
-   {"x": 17.3, "y": 21.1, "w": 5.5, "h": 8, "a": "condicion", "t": "Lámina recargada sin asegurar", "e": "Una lámina o vidrio recargado sin sujeción puede caer y golpear o cortar. Se asegura o se retira."},
-   {"x": 65.4, "y": 24.9, "w": 5.5, "h": 11, "a": "acto", "t": "Ropa inadecuada y bebida en la línea", "e": "Short, blusa de tirantes, sandalias y una bebida junto a la línea: no usa el EPP ni la ropa de trabajo, y beber en áreas productivas es sanción B."},
-   {"x": 42.9, "y": 25.8, "w": 5.5, "h": 7.5, "a": "acto", "t": "Carga que tapa la vista, caminando apresurado", "e": "Cargar una caja que te tapa la vista y caminar de prisa impide ver obstáculos y vehículos. Usa un patín o pide ayuda y no corras."},
-   {"x": 57.9, "y": 29.8, "w": 9, "h": 11, "a": "condicion", "t": "Patín y tablas en el pasillo", "e": "El patín con tablas atravesadas obstruye el pasillo y provoca tropiezos. El material se acomoda en su lugar."},
-   {"x": 19.3, "y": 37.1, "w": 8, "h": 10, "a": "condicion", "t": "Material acumulado en la escalera", "e": "Objetos en los escalones provocan caídas y bloquean una ruta de evacuación."},
-   {"x": 82.8, "y": 41.0, "w": 5.5, "h": 7.5, "a": "condicion", "t": "Cadena del izaje dañada", "e": "Una cadena o eslinga torcida o dañada puede romperse con la carga. Se inspecciona antes de cada izaje y se retira si está dañada."},
-   {"x": 52.4, "y": 42.6, "w": 10, "h": 15, "a": "condicion", "t": "Tarima invadiendo el pasillo", "e": "La tarima con cajas rebasa la franja del pasillo: obstruye el paso de peatones y vehículos."},
-   {"x": 75.7, "y": 53.4, "w": 5.5, "h": 7.5, "a": "acto", "t": "Huaraches en lugar de zapato de seguridad", "e": "Trabajar en el área de izaje con huaraches deja los pies expuestos a aplastamiento. Sin zapato de seguridad no hay ingreso."},
-   {"x": 75.7, "y": 65.5, "w": 5.5, "h": 7.5, "a": "acto", "t": "Guantes en la mano, no puestos", "e": "Traer los guantes en la mano no protege. Se usan puestos durante toda la tarea."},
-   {"x": 30.1, "y": 68.4, "w": 5.5, "h": 7.5, "a": "acto", "t": "Pantalón roto", "e": "Usar ropa rota o en mal estado deja la piel expuesta a cortes y quemaduras. La ropa de trabajo debe estar completa."},
-   {"x": 94.0, "y": 71.2, "w": 12, "h": 18, "a": "condicion", "t": "Láminas suspendidas mal calzadas", "e": "Las láminas cuelgan sobre calzas de madera mal colocadas que se están moviendo: la carga puede deslizarse."},
-   {"x": 51.4, "y": 74.7, "w": 5.5, "h": 7.5, "a": "condicion", "t": "Químico junto a la soldadura", "e": "Un envase de químico cerca del trabajo en caliente puede incendiarse. Se retira antes de soldar."},
-   {"x": 5.9, "y": 81.4, "w": 6, "h": 7.5, "a": "condicion", "t": "Fuga de aceite del montacargas", "e": "La mancha de aceite bajo el montacargas provoca resbalones y contamina. Se reporta, se limpia con material absorbente y se repara la fuga."},
-   {"x": 55.6, "y": 87.2, "w": 5.5, "h": 11, "a": "condicion", "t": "Cilindro de gas sin sujeción", "e": "Un cilindro sin cadena puede caer y romper su válvula. Se sujeta siempre en posición vertical."},
-   {"x": 15.5, "y": 92.2, "w": 9, "h": 9, "a": "acto", "t": "Comida y bebidas en la mesa de herramientas", "e": "Comer o beber en el área de trabajo es sanción B: los alimentos se contaminan y estorban la tarea."},
-   {"x": 61.5, "y": 96.7, "w": 5.5, "h": 7.5, "a": "acto", "t": "Fumar junto al cilindro de gas", "e": "Fumar dentro de las instalaciones es sanción A, y junto a un cilindro de gas puede provocar un incendio o explosión."}],
+ {type:'hunt',k:'Actividad 2',title:'Caza de riesgos en planta',inst:'Hay 8 situaciones marcadas en la planta. Toca cada una y decide si es un acto o una condición insegura.',img:'planta',spots:[
+   {x:5,y:9,a:'acto',t:'Persona transportada en el montacargas',e:'Viajar en un montacargas como pasajero es una decisión de la persona. Solo viaja el operador autorizado.'},
+   {x:4,y:33,a:'acto',t:'Trabajo en altura sin protección',e:'El trabajador decide subirse al borde sin arnés ni línea de vida. Es sanción A.'},
+   {x:29,y:39,a:'condicion',t:'Bidones químicos sin contención',e:'Recipientes con químicos en el piso, sin charola ni etiqueta visible: es una condición del entorno.'},
+   {x:22,y:53,a:'condicion',t:'Residuos y piezas tiradas en el piso',e:'El piso con material regado es una condición insegura que provoca tropiezos.'},
+   {x:37,y:47,a:'condicion',t:'Abertura en el piso sin protección',e:'Un hueco sin barandal ni tapa es una condición física insegura.'},
+   {x:76,y:41,a:'acto',t:'Persona junto a una carga suspendida',e:'Pararse bajo o junto a una carga izada es un acto inseguro. El área de izaje se delimita.'},
+   {x:47,y:69,a:'acto',t:'Soldadura sin careta',e:'Soldar sin protección facial es un acto inseguro: el trabajador omite su EPP.'},
+   {x:30,y:89,a:'condicion',t:'Tubos atravesados en el pasillo',e:'Material sobre el pasillo es una condición insegura. Se reporta y se retira.'}],
   done:'Un acto lo corriges tú; una condición la reportas a tu supervisor y delimitas el área.'},
  {type:'dd',rows:[
    ['Subirte a una escalera apoyada sobre un andamio improvisado','Usar escaleras y andamios inspeccionados, con permiso de trabajo en altura'],
@@ -770,15 +755,15 @@ const EXAM=[
 const ORDER=['inicio','m1','m2','m3','m4','m5','examen'];
 function unlocked(id){if(S.unlockAll||id==='inicio'||id==='m1')return true;const i=ORDER.indexOf(id);return S.mods.has(ORDER[i-1])}
 function pct(){return Math.round(([...S.mods].filter(m=>m.startsWith('m')).length+(S.exam.passed?1:0))/6*100)}
-function aplicarServidor(d){SRV=Object.assign(SRV,d);S.done=new Set(d.actividades||[]);S.mods=new Set(d.modulos||[]);S.unlockAll=false;S.exam.passed=!!(d.examen&&d.examen.aprobado);}
 function renderNav(cur){
-  const items=[{id:'inicio',n:'·',t:'Bienvenida',s:'Cómo funciona el curso'}].concat(MODS.map(m=>({id:m.id,n:m.num,t:m.title,s:m.dur}))).concat([{id:'examen',n:'✓',t:'Examen final',s:SRV.totalPreguntas+' preguntas · mínimo '+SRV.minimo}]);
+  const items=[{id:'inicio',n:'·',t:'Bienvenida',s:'Cómo funciona el curso'}].concat(MODS.map(m=>({id:m.id,n:m.num,t:m.title,s:m.dur}))).concat([{id:'examen',n:'✓',t:'Examen final',s:'10 preguntas · mínimo 80'}]);
   $('#nav').innerHTML=items.map(it=>{const lk=!unlocked(it.id),dn=S.mods.has(it.id)||(it.id==='examen'&&S.exam.passed);
     return `<li><a href="#${it.id}" class="${it.id===cur?'cur':''} ${lk?'locked':''} ${dn?'done':''}" ${lk?'aria-disabled="true"':''}><span class="n">${dn?'✓':it.n}</span><span class="t">${it.t}<small>${it.s}</small></span><span class="st">${lk?'Bloqueado':''}</span></a></li>`}).join('');
   const p=pct();$('#progBar').style.width=p+'%';$('#progTxt').textContent=p+'% completado';
 }
 function go(){
   let id=(location.hash||'#inicio').slice(1);if(!ORDER.includes(id))id='inicio';
+  if(id==='examen' && window.parent && window.parent!==window){notifyKTMEX('examen');return;}
   if(!unlocked(id))id=ORDER.filter(unlocked).pop();
   renderNav(id);const v=$('#view');v.innerHTML='';
   if(id==='inicio')renderHome(v);else if(id==='examen')renderExam(v);else renderModule(v,MODS.find(m=>m.id===id));
@@ -788,12 +773,12 @@ function go(){
 
 /* ------------------------------------------------------------------ home */
 function renderHome(v){
-  v.append(el(`<section class="home-hero"><div><p class="eyebrow">Inducción de Seguridad, Higiene y Medio Ambiente</p><h1>Seguridad Primero</h1><p>Este curso te prepara para trabajar en KTMEX como contratista. Son 5 módulos cortos con actividades y un examen final. Necesitas ${SRV.minimo} de 100 para aprobar.</p><div class="row-actions"><a class="btn" href="#${ORDER.slice(1).find(x=>unlocked(x)&&!S.mods.has(x)&&x!=='examen')||'examen'}" style="text-decoration:none">${S.mods.size?'Continuar':'Comenzar el curso'}</a></div></div><img src="${IMG('tono')}" alt="Toño Seguro, personaje guía con todo su EPP"></section>`));
+  v.append(el(`<section class="home-hero"><div><p class="eyebrow">Inducción de Seguridad, Higiene y Medio Ambiente</p><h1>Seguridad Primero</h1><p>Este curso te prepara para trabajar en KTMEX como contratista. Son 5 módulos cortos con actividades y un examen final. Necesitas 80 de 100 para aprobar.</p><div class="row-actions"><a class="btn" href="#${ORDER.slice(1).find(x=>unlocked(x)&&!S.mods.has(x)&&x!=='examen')||'examen'}" style="text-decoration:none">${S.mods.size?'Continuar':'Comenzar el curso'}</a></div></div><img src="${IMG('tono')}" alt="Toño Seguro, personaje guía con todo su EPP"></section>`));
   v.append(el(`<div class="quote"><img src="${IMG('tono')}" alt=""><div><p>Hola, soy Toño. Te acompaño en todo el curso. Cada módulo se desbloquea cuando terminas las actividades marcadas del anterior.</p><cite>Toño Seguro · tu guía</cite></div></div>`));
   const mods=el('<div class="mods"></div>');
   MODS.forEach(m=>{const lk=!unlocked(m.id),dn=S.mods.has(m.id);
     mods.append(el(`<a class="mod ${lk?'locked':''} ${dn?'done':''}" href="#${m.id}"><span class="n">${dn?'✓':m.num}</span><div><h4>${m.title}</h4><p>${m.short}</p></div><span class="st">${dn?'Completado':lk?'Bloqueado':m.dur}</span></a>`))});
-  mods.append(el(`<a class="mod ${unlocked('examen')?'':'locked'} ${S.exam.passed?'done':''}" href="#examen"><span class="n">${S.exam.passed?'✓':'E'}</span><div><h4>Examen final de certificación</h4><p>${SRV.totalPreguntas} preguntas · calificación mínima ${SRV.minimo}/100</p></div><span class="st">${S.exam.passed?'Aprobado':unlocked('examen')?'10 min':'Bloqueado'}</span></a>`));
+  mods.append(el(`<a class="mod ${unlocked('examen')?'':'locked'} ${S.exam.passed?'done':''}" href="#examen"><span class="n">${S.exam.passed?'✓':'E'}</span><div><h4>Examen final de certificación</h4><p>10 preguntas · calificación mínima 80/100</p></div><span class="st">${S.exam.passed?'Aprobado':unlocked('examen')?'10 min':'Bloqueado'}</span></a>`));
   v.append(el('<div class="blk"><h3>Tu ruta</h3></div>'));v.append(mods);
 }
 
@@ -879,29 +864,16 @@ sorting(b,done){
   return n},
 
 hunt(b,done){
-  const n=el(`<section class="stage"><div class="stage-h"><span class="k">${b.k}</span><h3>${b.title}</h3><span class="hud" data-h></span></div><div class="stage-b"><p class="inst">${b.inst}</p><div class="row-actions" style="margin:0 0 10px"><button class="btn ghost" data-zoom style="color:#fff">Ampliar imagen</button></div><div class="hunt-box"><div class="lg hunt"><img src="${IMG(b.img)}" alt="Ilustración de una planta con situaciones de riesgo"></div></div><div class="panel" style="margin-top:12px" aria-live="polite"><p>Toca en la imagen el lugar donde veas un riesgo.</p></div><div class="row-actions" data-fin></div></div></section>`);
-  const lg=$('.lg',n),P=$('.panel',n),ans={};let okA=0,okC=0,fallos=0,pend=null,listo=false;
-  const tot=()=>okA+okC;
-  const hud=()=>$('[data-h]',n).textContent=`Bien clasificados: ${tot()}/${b.meta} · actos ${okA}/${b.minA} · condiciones ${okC}/${b.minC} · encontrados ${Object.keys(ans).length}/${b.spots.length}`;hud();
-  const marca=(i,cls)=>{const s=b.spots[i];const mk=el(`<button class="mk ${cls}" style="left:${s.x}%;top:${s.y}%" aria-label="${s.t}">${Object.keys(ans).length}</button>`);mk.onclick=e=>{e.stopPropagation();P.innerHTML=`<h4>${s.t}</h4><p>Es ${s.a==='acto'?'un acto inseguro':'una condición insegura'}. ${s.e}</p>`};lg.append(mk);return mk};
-  $('[data-zoom]',n).onclick=e=>{const z=$('.hunt-box',n).classList.toggle('zoom');e.target.textContent=z?'Ver imagen completa':'Ampliar imagen'};
-  lg.addEventListener('click',e=>{if(e.target.closest('.mk'))return;const r=lg.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
-    let best=-1,bd=1e9;b.spots.forEach((s,i)=>{const dx=(x-s.x)/(s.w/2),dy=(y-s.y)/(s.h/2),d=dx*dx+dy*dy;if(d<=1.35&&d<bd){bd=d;best=i}});
-    if(best<0){fallos++;P.innerHTML=`<div class="fb am"><b>Aquí no hay un riesgo marcado.</b> Observa con calma: personas, ropa, equipos, piso, materiales y equipo contra incendio.</div>`;return}
-    if(ans[best]!==undefined){const s=b.spots[best];P.innerHTML=`<h4>${s.t}</h4><p>Ya lo encontraste. ${s.e}</p>`;return}
-    pend=best;const s=b.spots[best];
-    P.innerHTML=`<h4>¡Encontraste un riesgo!</h4><p>${s.t}. ¿Es un acto inseguro o una condición insegura?</p><div class="pair"><button class="btn" data-v="acto">Acto inseguro</button><button class="btn navy" data-v="condicion" style="background:#2E5597">Condición insegura</button></div>`;
-    $$('[data-v]',P).forEach(bt=>bt.onclick=()=>{if(pend!==best)return;const right=bt.dataset.v===s.a;ans[best]=right;pend=null;if(right){s.a==='acto'?okA++:okC++}marca(best,right?'ok':'ko');hud();
-      P.innerHTML=`<div class="fb ${right?'ok':'ko'}"><b>${right?'¡Correcto!':'No exactamente.'}</b> Es ${s.a==='acto'?'un acto inseguro':'una condición insegura'}. ${s.e}</div>`;revisar()})});
-  const revisar=()=>{const quedan=b.spots.length-Object.keys(ans).length;
-    if(!listo&&tot()>=b.meta&&okA>=b.minA&&okC>=b.minC){listo=true;P.innerHTML+=`<div class="fb ok"><b>¡Lo lograste! ${tot()} riesgos bien clasificados.</b> ${b.done}</div>`;
-      $('[data-fin]',n).innerHTML=`<span class="done-badge">✓ Actividad completada</span><button class="btn ghost" style="color:#fff" data-ver>Ver los ${b.spots.length} riesgos</button>`;$('[data-ver]',n).onclick=verTodos;done();return}
-    if(!listo){const faltaA=Math.max(0,b.minA-okA),faltaC=Math.max(0,b.minC-okC),faltaT=Math.max(0,b.meta-tot());
-      const posA=b.spots.filter((s,i)=>s.a==='acto'&&ans[i]===undefined).length,posC=b.spots.filter((s,i)=>s.a==='condicion'&&ans[i]===undefined).length;
-      if(faltaA>posA||faltaC>posC||faltaT>quedan){P.innerHTML+=`<div class="fb ko"><b>Ya no alcanzas la meta en esta ronda.</b> Revisa las explicaciones y vuelve a intentarlo.</div>`;$('[data-fin]',n).innerHTML=`<button class="btn" data-otra>Intentar de nuevo</button>`;$('[data-otra]',n).onclick=reinicia}}};
-  const reinicia=()=>{Object.keys(ans).forEach(k=>delete ans[k]);okA=okC=fallos=0;pend=null;$$('.mk',lg).forEach(m=>m.remove());$('[data-fin]',n).innerHTML='';P.innerHTML='<p>Toca en la imagen el lugar donde veas un riesgo.</p>';hud()};
-  const verTodos=()=>{b.spots.forEach((s,i)=>{if(ans[i]===undefined){ans[i]=null;const mk=marca(i,'seen');mk.textContent='·'}});$('[data-ver]',n)&&$('[data-ver]',n).remove();P.innerHTML='<p>Toca cualquier marca para ver su explicación. Las azules son los riesgos que no encontraste.</p>'};
-  return n},
+  const n=el(`<section class="stage"><div class="stage-h"><span class="k">${b.k}</span><h3>${b.title}</h3><span class="hud" data-h></span></div><div class="stage-b"><p class="inst">${b.inst}</p><div class="lg"><img src="${IMG(b.img)}" alt="Ilustración de una planta con situaciones de riesgo"></div><div class="panel" style="margin-top:12px" aria-live="polite"><p>Toca un punto para empezar.</p></div></div></section>`);
+  const ans={};let ok=0;const hud=()=>$('[data-h]',n).textContent=`Riesgos encontrados: ${Object.keys(ans).length}/${b.spots.length} · aciertos: ${ok}`;hud();
+  b.spots.forEach((s,i)=>{const mk=el(`<button class="mk" style="left:${s.x}%;top:${s.y}%" aria-label="Situación ${i+1}">${i+1}</button>`);
+    mk.onclick=()=>{const P=$('.panel',n);
+      if(ans[i]){P.innerHTML=`<h4>${s.t}</h4><p>${s.e}</p>`;return}
+      P.innerHTML=`<h4>Situación ${i+1}: ${s.t}</h4><p>¿Es un acto inseguro o una condición insegura?</p><div class="pair"><button class="btn" data-v="acto">Acto inseguro</button><button class="btn navy" data-v="condicion" style="background:#2E5597">Condición insegura</button></div>`;
+      $$('[data-v]',P).forEach(bt=>bt.onclick=()=>{const right=bt.dataset.v===s.a;ans[i]=1;if(right)ok++;mk.classList.add(right?'ok':'ko');hud();
+        P.innerHTML=`<div class="fb ${right?'ok':'ko'}"><b>${right?'¡Correcto!':'No exactamente.'}</b> Es ${s.a==='acto'?'un acto inseguro':'una condición insegura'}. ${s.e}</div>`;
+        if(Object.keys(ans).length===b.spots.length){P.innerHTML+=`<div class="fb ok"><b>Resultado: ${ok} de ${b.spots.length}.</b> ${b.done}</div>`;done()}})};
+    $('.lg',n).append(mk)});return n},
 
 quizshow(b,done){
   const n=el(`<section class="stage"><div class="stage-h"><span class="k">${b.k}</span><h3>${b.title}</h3><span class="hud" data-h>Puntos: 0</span></div><div class="stage-b"></div></section>`);
@@ -1002,24 +974,53 @@ extintor(b,done){
 
 /* ------------------------------------------------------------------ exam */
 function renderExam(v){
-  const E=SRV.examen||{};
-  v.append(el(`<section class="banner"><div class="banner-in"><div><p class="eyebrow">Certificación</p><h1>Examen final</h1><p class="sub">${SRV.totalPreguntas} preguntas que el sistema elige al azar de un banco de 100. Necesitas ${SRV.minimo} de 100 para aprobar. Antes de empezar te pediremos una foto con la cámara.</p><div class="meta"><span class="chip">Cronometrado</span><span class="chip">Mínimo ${SRV.minimo}/100</span><span class="chip">Intentos usados: ${E.intentos||0}</span></div></div><img src="${IMG('lider')}" alt=""></div><div class="hazard"></div></section>`));
+  const E=S.exam;
+  v.append(el(`<section class="banner"><div class="banner-in"><div><p class="eyebrow">Certificación</p><h1>Examen final</h1><p class="sub">10 preguntas de opción múltiple y escenarios. Cada una vale 10 puntos y necesitas 80 para aprobar.</p><div class="meta"><span class="chip">10 min</span><span class="chip">Mínimo 80/100</span><span class="chip">Intentos usados: ${E.attempts}</span></div></div><img src="${IMG('lider')}" alt=""></div><div class="hazard"></div></section>`));
   v.append(el(`<div class="impact"><b>Reglas de intentos</b> (las del examen del Líder de Seguridad): 80 a 100 aprueba. De 60 a 79 tienes una segunda y última oportunidad. Con menos de 60 ya no puedes volver a presentarlo y debes acudir con Safety.</div>`));
   const box=el('<div></div>');v.append(box);
-  if(E.aprobado){box.append(el(`<div class="kc"><span class="tag">Resultado</span><div class="score" style="color:var(--ok)">${E.ultima??''}<span style="font-size:32px">/100</span></div><p class="q">¡Aprobaste la inducción! Safety ya tiene tu resultado; tu credencial KTMEX la entrega Safety.</p></div>`));return}
-  if(E.bloqueado){box.append(el(`<div class="kc"><p class="q">Ya no puedes volver a presentar el examen.</p><p>${E.mensaje||''} Tu última calificación fue ${E.ultima}/100.</p></div>`));return}
-  const start=el(`<div class="kc"><p class="q">${E.intentos?'Segunda y última oportunidad':'¿Listo?'}</p><p>${E.mensaje?E.mensaje+' ':''}Responde con calma: cada pregunta tiene tiempo y no verás las respuestas correctas.</p><div class="row-actions"><button class="btn">Presentar el examen</button></div></div>`);
-  box.append(start);$('.btn',start).onclick=()=>{if(PUENTE)parent.postMessage({ktmex:'examen'},'*');else alert('El examen se presenta dentro del sistema KTMEX Safety.')};
+  if(E.passed)return cert(box);
+  if(E.blocked){box.append(el(`<div class="kc"><p class="q">Ya no puedes volver a presentar el examen.</p><p>Tu última calificación fue ${E.last}/100. Acude con el equipo de Safety de KTMEX.</p></div>`));return}
+  const start=el(`<div class="kc"><p class="q">${E.attempts?'Segunda y última oportunidad':'¿Listo?'}</p><p>Responde con calma. No verás las respuestas correctas hasta terminar.</p><div class="row-actions"><button class="btn">Comenzar examen</button></div></div>`);
+  box.append(start);$('.btn',start).onclick=()=>run(box);
+}
+function run(box){
+  const qs=shuffle(EXAM.map((q,i)=>({...q,i,opts:shuffle(q.o.map((t,j)=>({t,ok:j===0})))})));const ans=[];let k=0;
+  const draw=()=>{const q=qs[k];box.innerHTML='';const n=el(`<div class="ex-q"><div class="ex-prog">${qs.map((_,j)=>`<i class="${j<=k?'on':''}"></i>`).join('')}</div><span class="tag">Pregunta ${k+1} de 10 · ${q.tag}</span><p class="q" style="font-weight:600;font-size:19px;margin:6px 0 14px">${q.q}</p>${q.opts.map((o,j)=>`<label class="opt"><input type="radio" name="ex" value="${j}" ${ans[k]===j?'checked':''}><span>${o.t}</span></label>`).join('')}<div class="row-actions"><button class="btn ghost" data-a="p" ${k?'':'disabled'}>Anterior</button><button class="btn" data-a="n" ${ans[k]===undefined?'disabled':''}>${k<9?'Siguiente':'Terminar y calificar'}</button></div></div>`);
+    $$('input',n).forEach(r=>r.onchange=()=>{ans[k]=+r.value;$('[data-a=n]',n).disabled=false});
+    $('[data-a=p]',n).onclick=()=>{k--;draw()};$('[data-a=n]',n).onclick=()=>{if(k<9){k++;draw()}else grade()};box.append(n)};
+  const grade=()=>{const score=qs.reduce((s,q,j)=>s+(q.opts[ans[j]].ok?10:0),0);const E=S.exam;E.attempts++;E.last=score;
+    if(score>=80){E.passed=true}else if(score<60||E.attempts>=2){E.blocked=true}save();renderNav('examen');
+    const wrong=qs.filter((q,j)=>!q.opts[ans[j]].ok);
+    box.innerHTML='';box.append(el(`<div class="kc"><span class="tag">Resultado</span><div class="score" style="color:${score>=80?'var(--ok)':score>=60?'var(--amber)':'var(--bad)'}">${score}<span style="font-size:32px">/100</span></div>
+      <p class="q">${score>=80?'¡Aprobaste! Ya puedes generar tu constancia.':E.blocked?(score<60?'Menos de 60: ya no puedes volver a presentar el examen. Acude con Safety.':'No alcanzaste 80 en tu segunda oportunidad. Acude con Safety.'):'Entre 60 y 79: tienes una segunda y última oportunidad.'}</p>
+      ${wrong.length?`<p style="color:var(--muted)">Temas a repasar: ${wrong.map(q=>q.q.split('?')[0].split('.')[0].slice(0,60)+'…').join(' · ')}</p>`:''}
+      <div class="row-actions">${score>=80?'<button class="btn" data-a="c">Generar constancia</button>':!E.blocked?'<button class="btn" data-a="r">Usar mi segunda oportunidad</button>':''}</div></div>`));
+    const c=$('[data-a=c]',box),r=$('[data-a=r]',box);if(c)c.onclick=()=>{box.innerHTML='';cert(box)};if(r)r.onclick=()=>run(box)};
+  draw();
+}
+function cert(box){
+  const E=S.exam;
+  const f=el(`<form class="kc"><span class="tag">Constancia</span><p class="q">Escribe tus datos tal como aparecerán en la constancia.</p><div class="form-row"><label for="cn">Nombre completo</label><input id="cn" required value="${E.name||''}"></div><div class="form-row"><label for="cc">Empresa contratista</label><input id="cc" required value="${E.company||''}"></div><button class="btn">Ver constancia</button></form>`);
+  box.append(f);
+  const show=()=>{const d=E.date||new Date().toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});E.date=d;save();
+    const old=$('.cert',box);if(old)old.remove();
+    box.append(el(`<div class="cert" style="margin-top:20px"><img src="${IMG('logo')}" alt="KTMEX"><p style="letter-spacing:.14em;text-transform:uppercase;font-size:13px">Constancia de acreditación</p><h2>Inducción de Seguridad, Higiene y Medio Ambiente</h2><p style="margin-top:10px">Se otorga a</p><div class="nm"></div><p class="co"></p><p style="margin-top:12px">por acreditar el curso con una calificación de <b>${E.last}/100</b>.</p><small>${d} · Documento de referencia SGS-TR-02 Rev. 03</small></div>`));
+    $('.cert .nm',box).textContent=E.name;$('.cert .co',box).textContent=E.company};
+  f.onsubmit=e=>{e.preventDefault();E.name=$('#cn',f).value.trim();E.company=$('#cc',f).value.trim();save();show()};
+  if(E.name)show();
 }
 
 /* ------------------------------------------------------------------ boot */
+load();
+$('#unlockAll').checked=S.unlockAll;
+$('#unlockAll').onchange=e=>{S.unlockAll=e.target.checked;save();go()};
+$('#resetBtn').onclick=e=>{const b=e.target;if(b.dataset.c){S.done.clear();S.mods.clear();S.exam={attempts:0,last:null,passed:false,blocked:false,name:'',company:'',date:''};save();b.textContent='Reiniciar mi avance';delete b.dataset.c;location.hash='#inicio';go()}else{b.dataset.c=1;b.textContent='Toca otra vez para confirmar'}};
 $('#menuBtn').onclick=()=>{const o=$('#rail').classList.toggle('open');$('#menuBtn').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{const a=e.target.closest('a.locked');if(a)e.preventDefault()});
 window.addEventListener('hashchange',go);
-if(PUENTE){
-  window.addEventListener('message',e=>{const d=e.data||{};if(e.source!==window.parent||d.ktmex!=='estado')return;aplicarServidor(d);go()});
-  parent.postMessage({ktmex:'listo'},'*');
-}else{load();S.unlockAll=false;go()}
+go();
+notifyKTMEX('listo');
+// ktmex:'listo' — marcador requerido por el cargador de cursos Safety.
 </script>
 
 </body>
