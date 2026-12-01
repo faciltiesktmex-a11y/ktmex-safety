@@ -676,7 +676,6 @@ img{max-width:100%}
     const xs = (D.clavesEmpresa || []).filter(x => normEmpresaKey(x.nombre) === k);
     return xs.length === 1 ? xs[0] : (xs.find(x => normEmpresaKey(x.nombre).includes(k) || k.includes(normEmpresaKey(x.nombre))) || null);
   };
-  window.__claveEmpresaInfo = claveEmpresaInfo;
   const store = Object.assign({}, D);
   let params = {}; const draws = new Map(); const onData = []; let queued = false;
   const dash = {
@@ -911,7 +910,7 @@ dash.draw('matriz', (tb) => {
   sortRows(rows.filter((r) => !q || r.empresa.toLowerCase().includes(q))).forEach((r) => {
     const tr = document.createElement('tr'); tr.dataset.key = r.empresa;
     if (sel === r.empresa) tr.className = 'sel';
-    const keyInfo = window.__claveEmpresaInfo(r.empresa);
+    const keyInfo = claveEmpresaInfo(r.empresa);
     const cells = [r.empresa, keyInfo && keyInfo.clave ? keyInfo.clave + (keyInfo.vigencia ? ' · ' + keyInfo.vigencia : '') : (D.clavesEmpresa && D.clavesEmpresa.length ? 'Sin clave' : 'No disponible'), fmtN(r.registros), fmtN(r.aprobados), fmtN(r.no_aprobados), fmtN(r.pendientes), r.pct_aprobado.toFixed(1) + '%', fmtN(r.aprobados_sin_dc3)];
     cells.forEach((t, i) => {
       const td = document.createElement('td'); td.textContent = t;
@@ -1126,8 +1125,15 @@ dash.draw('home-grid', (el) => {
     const chips = el_('div', 'tpf-chips');
     chips.appendChild(r.no_aprobados ? el_('span', 'load-chip crit', 'Con no aprobados') : (r.pendientes || r.aprobados_sin_dc3) ? el_('span', 'load-chip warn', 'Con pendientes') : el_('span', 'load-chip ok', 'Al día'));
     id.append(el_('b', null, r.empresa), sub, chips); hd.append(empAvatarG(r.empresa), id); c.appendChild(hd);
-    const keyInfo = window.__claveEmpresaInfo(r.empresa);
-    if (keyInfo && keyInfo.clave) { const keyLine = el_('div', 'tpf-row'); keyLine.append(el_('span', null, 'Clave de capacitación'), el_('b', null, keyInfo.clave + (keyInfo.vigencia ? ' · ' + keyInfo.vigencia : ''))); c.appendChild(keyLine); }
+    const keyInfo = claveEmpresaInfo(r.empresa);
+    { const keyLine = el_('div', 'tpf-row key-training-row');
+      const keyLabel = el_('span', null, 'Clave de capacitación');
+      const keyText = keyInfo && keyInfo.clave ? keyInfo.clave : ((D.clavesEmpresa || []).length ? 'Pendiente de generar' : 'No disponible para este perfil');
+      const keyValue = el_('b', null, keyText + (keyInfo && keyInfo.vigencia ? ' · ' + keyInfo.vigencia : ''));
+      keyValue.style.fontFamily = 'var(--mono, monospace)';
+      if (!(keyInfo && keyInfo.clave)) keyValue.style.color = 'var(--fg-muted)';
+      keyLine.append(keyLabel, keyValue); c.appendChild(keyLine);
+    }
     const row = el_('div', 'tpf-row'); row.appendChild(el_('span', null, 'Aprobación'));
     const pb = el_('b'); pb.append(mark(el_('span', null, r.pct_aprobado.toFixed(1)), 'por_empresa', 'pct_aprobado', wEmp(r.empresa)), document.createTextNode('%')); row.appendChild(pb); c.appendChild(row);
     const bar = el_('div', 'tpf-bar');
@@ -1216,7 +1222,7 @@ dash.draw('emp-view', (el) => {
   const rt = el_('div', 'role-text');
   rt.append(el_('span', 'role-sub', 'Contratista'), el_('span', 'role-name', name));
   head.append(empAvatarG(name, 'lg'), rt); el.appendChild(head);
-  const keyInfo = window.__claveEmpresaInfo(name);
+  const keyInfo = claveEmpresaInfo(name);
   const keyCard = el_('section', 'sec-box');
   keyCard.style.marginTop = '12px'; keyCard.style.padding = '12px 14px';
   const keyTitle = el_('b', null, 'Clave de capacitación');
