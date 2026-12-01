@@ -761,16 +761,20 @@ dash.calc('por_empresa', {
   fn: (registros) => {
     const m = {};
     const names = {};
-    registros.forEach((r) => {
-      const o = m[r.empresa] || (m[r.empresa] = { empresa: r.empresa, personas: 0, registros: 0, aprobados: 0, no_aprobados: 0, pendientes: 0, pct_aprobado: 0, aprobados_sin_dc3: 0 });
-      (names[r.empresa] || (names[r.empresa] = new Set())).add(r.nombre.toLowerCase());
+    (Array.isArray(registros) ? registros : []).forEach((r) => {
+      if (!r || typeof r !== 'object') return;
+      const empresa = String(r.empresa || r.compania || r.empresaNombre || 'Empresa sin nombre').trim() || 'Empresa sin nombre';
+      const nombre = String(r.nombre || r.trabajador || r.participante || '').trim();
+      const estado = String(r.estado || r.resultado || 'Pendiente').trim();
+      const o = m[empresa] || (m[empresa] = { empresa, personas: 0, registros: 0, aprobados: 0, no_aprobados: 0, pendientes: 0, pct_aprobado: 0, aprobados_sin_dc3: 0 });
+      (names[empresa] || (names[empresa] = new Set())).add(nombre.toLocaleLowerCase() || ('registro-' + o.registros));
       o.registros++;
-      if (r.estado === 'Aprobado') { o.aprobados++; if (r.dc3 === 'Sin expediente') o.aprobados_sin_dc3++; }
-      else if (r.estado === 'No aprobado') o.no_aprobados++;
+      if (estado.toLowerCase() === 'aprobado') { o.aprobados++; if (String(r.dc3 || '').toLowerCase() === 'sin expediente') o.aprobados_sin_dc3++; }
+      else if (estado.toLowerCase() === 'no aprobado' || estado.toLowerCase() === 'no_aprobado') o.no_aprobados++;
       else o.pendientes++;
     });
     return Object.values(m)
-      .map((o) => ({ ...o, personas: names[o.empresa].size, pct_aprobado: Math.round((o.aprobados / o.registros) * 1000) / 10 }))
+      .map((o) => ({ ...o, personas: names[o.empresa].size, pct_aprobado: o.registros ? Math.round((o.aprobados / o.registros) * 1000) / 10 : 0 }))
       .sort((a, b) => b.registros - a.registros || a.empresa.localeCompare(b.empresa));
   },
 });
@@ -1107,6 +1111,7 @@ dash.draw('home-grid', (el) => {
   if (!list.length) { el.style.display = 'block'; el.appendChild(el_('p', 'empty-box', 'Ninguna empresa coincide con la búsqueda.')); return; }
   el.style.display = '';
   list.forEach((r) => {
+    try {
     const open = () => goView({ ver: r.empresa, vista: null, pq: null, pe: null });
     const c = el_('article', 'tpf-card click'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Abrir ' + r.empresa);
     const hd = el_('div', 'tpf-head'); const id = el_('div', 'tpf-id');
@@ -1135,6 +1140,13 @@ dash.draw('home-grid', (el) => {
     c.addEventListener('click', open);
     c.addEventListener('keydown', (e) => { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
     el.appendChild(c);
+    } catch (err) {
+      console.error('Safety KTMEX matriz: no se pudo dibujar una empresa', r, err);
+      const fallbackName = String((r && (r.empresa || r.compania || r.empresaNombre)) || 'Empresa sin nombre');
+      const fallback = el_('article', 'tpf-card');
+      fallback.append(el_('b', null, fallbackName), el_('p', 'help', 'No fue posible mostrar todos los detalles de esta empresa. Actualiza la matriz o revisa el registro.'));
+      el.appendChild(fallback);
+    }
   });
 });
 

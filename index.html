@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.4';
+window.FRONT_VERSION = '0.15.5';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -204,13 +204,13 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 .pf .nvp{font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="xlsx-fill.js?v=0.15.4" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.4" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.4" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.4" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.4" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.4" charset="utf-8"></script>
-<script src="board.js?v=0.15.4" charset="utf-8"></script>
+<script src="xlsx-fill.js?v=0.15.5" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.5" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.5" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.5" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.5" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.5" charset="utf-8"></script>
+<script src="board.js?v=0.15.5" charset="utf-8"></script>
 </head>
 <body>
 
@@ -2057,7 +2057,14 @@ async function cargarCursos(){
 }
 function tabCursos(t){ CU_TAB=t; renderCursos(); }
 function renderCursos(){
-  let h = cabecera(L('Capacitación de contratistas','Contractor training'), L('Safety publica el curso y el banco de preguntas. El examen se califica en el servidor; el contratista nunca ve las respuestas.','Safety publishes the course and question bank. The exam is graded on the server; the contractor never sees the answers.'), CU_TAB==='cursos'&&esCap()?`<button class="btn-p btn-sm" type="button" onclick="abrirCurso()"><i class="fas fa-plus" style="margin-right:6px"></i>${esc(L('Nuevo curso','New course'))}</button>`:'')
+  let accionesCursos = '';
+  if (puedeCapacitacionInterna()) {
+    accionesCursos += `<button class="btn-g btn-sm" type="button" onclick="showView('curso');entrarCapacitacionInterna()"><i class="fas fa-user-shield" style="margin-right:6px"></i>${esc(L('Iniciar capacitación como personal interno','Start training as internal staff'))}</button>`;
+  }
+  if (CU_TAB === 'cursos' && esCap()) {
+    accionesCursos += `<button class="btn-p btn-sm" type="button" onclick="abrirCurso()"><i class="fas fa-plus" style="margin-right:6px"></i>${esc(L('Nuevo curso','New course'))}</button>`;
+  }
+  let h = cabecera(L('Capacitación de contratistas','Contractor training'), L('Safety publica el curso y el banco de preguntas. El examen se califica en el servidor; el contratista nunca ve las respuestas.','Safety publishes the course and question bank. The exam is graded on the server; the contractor never sees the answers.'), accionesCursos)
     + pestanas([['cursos',L('Cursos','Courses'),'fa-book'],['avance',L('Avance','Progress'),'fa-list-check'],['resultados',L('Resultados','Results'),'fa-square-poll-vertical']], CU_TAB, 'tabCursos');
   if(CU_TAB==='cursos') h += `<section class="card"><div class="tbl-wrap"><table><thead><tr><th>${esc(L('Curso','Course'))}</th><th>${esc(L('Temas','Topics'))}</th><th>${esc(L('Preguntas','Questions'))}</th><th>${esc(L('Mínimo','Pass mark'))}</th><th>${esc(L('Intentos','Attempts'))}</th><th>${esc(L('Segundos por pregunta','Seconds per question'))}</th><th>${esc(L('Estatus','Status'))}</th><th></th></tr></thead><tbody>${CU.cursos.length?CU.cursos.map(c=>`<tr class="tbl-row"><td class="no-i18n"><strong>${esc(c.titulo)}</strong><br><span class="help">${esc(c.descripcion||'')}</span></td><td>${(c.temas||[]).length}</td><td>${(c.preguntas||[]).length}</td><td>${esc(c.minimo)}%</td><td>${esc(c.intentos)}</td><td>${esc(c.segundos)}</td><td>${String(c.activo).toUpperCase()==='FALSE'?`<span class="badge b-off">${esc(L('Inactivo','Inactive'))}</span>`:`<span class="badge b-done">${esc(L('Publicado','Published'))}</span>`}</td><td>${esCap()?'':'<!--'}<button class="btn-g btn-sm" type="button" onclick="abrirCurso('${c.id}')" aria-label="${esc(L('Editar','Edit'))}"><i class="fas fa-pen"></i></button>${esCap()?'':'-->'}</td></tr>
       <tr><td colspan="8" style="padding-top:0"><div class="box" style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between"><span class="help"><strong>${esc(L('Curso interactivo','Interactive course'))}:</strong> ${c.interactivo?`${esc(c.interactivoNombre||'curso.html')} · ${esc(L('cargado','uploaded'))} ${esc(fecha(c.interactivoFecha))} · ${esc(L('los contratistas ven este curso','contractors see this course'))}`:esc(L('sin cargar: los contratistas ven las diapositivas y ejercicios.','not uploaded: contractors see the slides and exercises.'))} ${c.reglaIntentos==='lider'?' · '+esc(L('reglas del Líder de Seguridad (80 aprueba, 60-79 segunda oportunidad, menos de 60 bloqueado)','Safety Leader rules (80 passes, 60-79 second chance, under 60 blocked)')):''}</span>
@@ -2207,6 +2214,7 @@ function pantallaAccesoCP(clave){
 const puedeCapacitacionInterna = () => !!SESSION && (esCap() || puedeAdministrar() || (SESSION.user && SESSION.user.rol==='admin'));
 async function entrarCapacitacionInterna(){
   if(!puedeCapacitacionInterna()){ toast(L('Acceso exclusivo para administración y capacitación.','Access restricted to administration and training.'),'err'); return; }
+  showView('curso');
   const u = SESSION.user || {};
   CP = { interno:true, token:tok(), nombre:u.nombre||u.username, empresa:'KTMEX · Personal interno', nss:'INTERNO:'+u.username,
     acceso:null, cursos:[], curso:null, leidos:{}, examen:null, leidosInternos:{} };
@@ -2408,7 +2416,8 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
-  '0.15.4': [ L('La clave de capacitación de cada empresa ahora aparece en las tarjetas, perfiles y tabla de la Matriz de contratistas, con su vigencia.','Each company training key now appears in Contractor Matrix cards, profiles and table, with its expiry.'),
+  '0.15.5': [ L('Matriz de contratistas: renderizado tolerante a registros incompletos; las empresas no desaparecen si un registro tiene campos vacíos. Acceso directo para iniciar cursos como personal interno desde la pestaña Cursos.','Contractor matrix: resilient rendering for incomplete records; companies remain visible when a record has blank fields. Direct access to start courses as internal staff from the Courses tab.') ],
+  '0.15.5': [ L('La clave de capacitación de cada empresa ahora aparece en las tarjetas, perfiles y tabla de la Matriz de contratistas, con su vigencia.','Each company training key now appears in Contractor Matrix cards, profiles and table, with its expiry.'),
     L('El layout de incidentes normaliza los IDs de zona y muestra eventos ubicados, eventos sin zona y sus áreas; no inventa ubicaciones a partir de áreas generales.','The incident layout normalizes zone IDs and shows located events, events without zones and their areas; it does not guess locations from broad areas.'),
     L('Administración y usuarios con permiso capacitación pueden revisar los cursos y presentar exámenes con su sesión KTMEX, sin registrar un contratista.','Administrators and users with the training permission can review courses and take exams with their KTMEX session, without registering a contractor.') ],
   '0.15.3': [ L('Indicadores y Board de incidentes consolidados en una sola ventana. Se eliminaron gráficas duplicadas de mes, área, tipo y turno.','Indicators and Incident Board consolidated into one window. Duplicate month, area, type and shift charts were removed.'),
