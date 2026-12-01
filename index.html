@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.6';
+window.FRONT_VERSION = '0.15.7';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -204,13 +204,13 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 .pf .nvp{font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="xlsx-fill.js?v=0.15.6" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.6" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.6" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.6" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.6" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.6" charset="utf-8"></script>
-<script src="board.js?v=0.15.6" charset="utf-8"></script>
+<script src="xlsx-fill.js?v=0.15.7" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.7" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.7" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.7" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.7" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.7" charset="utf-8"></script>
+<script src="board.js?v=0.15.7" charset="utf-8"></script>
 </head>
 <body>
 
@@ -1902,7 +1902,13 @@ async function subirPlano(input){
 let CT = null, CT_TAB = 'empresas';
 async function cargarContratistas(){
   $('contratistas-body').innerHTML = `<p class="help">${esc(L('Cargando…','Loading…'))}</p>`;
-  const r = await llamar({action:'contratistasListar', token:tok()}); if(!r) return; CT = r; renderContratistas();
+  const r = await llamar({action:'contratistasListar', token:tok()}); if(!r) return;
+  CT = Object.assign({empresas:[],trabajadores:[],dc3:[],permisos:[]},r);
+  CT.empresas = Array.isArray(CT.empresas) ? CT.empresas : [];
+  CT.trabajadores = Array.isArray(CT.trabajadores) ? CT.trabajadores : [];
+  CT.dc3 = Array.isArray(CT.dc3) ? CT.dc3 : [];
+  CT.permisos = Array.isArray(CT.permisos) ? CT.permisos : [];
+  renderContratistas();
 }
 function tabContr(t){ CT_TAB=t; renderContratistas(); }
 const empNombre = id => (CT.empresas.find(e=>e.id===id)||{}).nombre || '—';
@@ -1916,7 +1922,7 @@ function renderContratistas(){
   const tabs = [['empresas',L('Empresas','Companies'),'fa-building'],['trabajadores',L('Trabajadores','Workers'),'fa-users'],['dc3','DC-3','fa-file-certificate'],['aptitud',L('Aptitud por permiso','Fitness by permit'),'fa-check-double']];
   const btn = {empresas:['Empresas',L('Nueva empresa','New company')], trabajadores:['Trabajadores',L('Nuevo trabajador','New worker')], dc3:['DC3',L('Nueva DC-3','New DC-3')]}[CT_TAB];
   const porVencer = CT.dc3.filter(x=>vigenciaDC3(x)[2]<=1).length;
-  const accionesContr = (CT_TAB==='empresas' && (esCap() || esSafety()) ? `<button class="btn-g btn-sm" type="button" onclick="abrirGeneracionMasivaClaves()"><i class="fas fa-key" style="margin-right:6px"></i>${esc(L('Generar claves pendientes','Generate pending keys'))} (${CT.empresas.filter(e=>String(e.activo).toUpperCase()!=='FALSE'&&!e.clave).length})</button>` : '')
+  const accionesContr = (CT_TAB==='empresas' && (esCap() || esSafety()) ? `<button class="btn-g btn-sm" type="button" onclick="sincronizarEmpresasDesdeMatriz()"><i class="fas fa-arrows-rotate" style="margin-right:6px"></i>${esc(L('Importar empresas desde Matriz','Import companies from Matrix'))}</button><button class="btn-g btn-sm" type="button" onclick="abrirGeneracionMasivaClaves()"><i class="fas fa-key" style="margin-right:6px"></i>${esc(L('Generar claves pendientes','Generate pending keys'))} (${CT.empresas.filter(e=>String(e.activo).toUpperCase()!=='FALSE'&&!e.clave).length})</button>` : '')
     + (btn && esCap()?`<button class="btn-p btn-sm" type="button" onclick="abrirContr('${btn[0]}')"><i class="fas fa-plus" style="margin-right:6px"></i>${esc(btn[1])}</button>`:'');
   let h = cabecera(L('Contratistas y DC-3','Contractors and DC-3'), L('Empresas, trabajadores y constancias DC-3 con vigencia, verificación de Safety y aptitud para cada permiso de trabajo.','Companies, workers and DC-3 certificates with expiry, Safety verification and fitness for each work permit.'), accionesContr)
     + (porVencer?`<div class="box" style="border-color:#FCD34D;background:#FFFBEB;margin-bottom:12px"><strong style="font-size:.86rem">${esc(`${porVencer} constancias DC-3 vencidas o por vencer en 30 días.`)}</strong></div>`:'') + pestanas(tabs, CT_TAB, 'tabContr');
@@ -1962,6 +1968,13 @@ async function guardarContr(){
   $('btn-ct').disabled = true;
   try{ const r = await llamar({action:'contratistaGuardar', token:tok(), tabla:t, id:CTF.id, datos}, L('Guardado.','Saved.')); if(r){ closeModal('m-gen'); cargarContratistas(); } }
   finally{ const b=$('btn-ct'); if(b) b.disabled=false; }
+}
+async function sincronizarEmpresasDesdeMatriz(){
+  if(!confirm(uiText(L('Se agregarán a la hoja Empresas los nombres únicos que aparecen en la Matriz y que todavía no estén registrados. No se modificarán empresas existentes ni se generarán claves en este paso. ¿Continuar?','Unique company names found in the Matrix but not yet registered will be added to the Companies sheet. Existing companies will not be changed and keys will not be generated in this step. Continue?')))) return;
+  const r = await llamar({action:'empresasSincronizarDesdeMatriz',token:tok()}, L('Sincronización terminada.','Synchronization completed.'));
+  if(!r) return;
+  await cargarContratistas();
+  toast(uiText(L('Empresas nuevas: '+r.agregadas+'. Ya existentes: '+r.existentes+'. Registros sin empresa: '+r.sinNombre+'. Ahora puedes generar las claves pendientes.','New companies: '+r.agregadas+'. Already existing: '+r.existentes+'. Records without company: '+r.sinNombre+'. You can now generate pending keys.')));
 }
 function abrirGeneracionMasivaClaves(){
   const pendientes = CT.empresas.filter(e=>String(e.activo).toUpperCase()!=='FALSE'&&!e.clave);
