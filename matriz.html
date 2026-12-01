@@ -1112,58 +1112,163 @@ const aviso = (cls, icon, row, field, txt) => {
 dash.draw('home-grid', (el) => {
   const rows = ok('por_empresa');
   el.replaceChildren();
-  if (!rows) { el.textContent = '—'; return; }
-  const list = filteredHome(rows);
-  if (!list.length) { el.style.display = 'block'; el.appendChild(el_('p', 'empty-box', 'Ninguna empresa coincide con la búsqueda.')); return; }
+  if (!Array.isArray(rows)) { el.textContent = 'No fue posible cargar la matriz de empresas.'; return; }
+
+  // La vista de empresas debe seguir funcionando aunque un registro histórico
+  // tenga campos vacíos, claves antiguas o datos incompletos.
+  const safeText = (v, fallback = '') => {
+    if (v === null || v === undefined) return fallback;
+    const t = String(v).trim();
+    return t || fallback;
+  };
+  const safeNum = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const safeEmpresa = (r) => safeText(r && (r.empresa || r.compania || r.empresaNombre), 'Empresa sin nombre');
+  const safeStat = (r, field, label, cls) => {
+    const d = el_('div', 'tpf-stat' + (safeNum(r[field]) > 0 ? ' ' + cls : ''));
+    const b = el_('b', null, fmtN(safeNum(r[field])));
+    try { mark(b, 'por_empresa', field, wEmp(r.empresa)); } catch (_) {}
+    d.append(b, el_('span', null, label));
+    return d;
+  };
+  const safeValue = (r, field) => {
+    const b = el_('b', null, fmtN(safeNum(r[field])));
+    try { mark(b, 'por_empresa', field, wEmp(r.empresa)); } catch (_) {}
+    return b;
+  };
+
+  const q = safeText(document.getElementById('q-home') && document.getElementById('q-home').value).toLocaleLowerCase();
+  const sk = safeText(document.getElementById('s-home') && document.getElementById('s-home').value, 'registros');
+  const list = rows.filter((r) => {
+    const name = safeEmpresa(r);
+    return (!q || name.toLocaleLowerCase().includes(q)) && (!GIRO_F || giroOf(name) === GIRO_F);
+  });
+  const risk = (r) => safeNum(r.no_aprobados) + safeNum(r.pendientes) + safeNum(r.aprobados_sin_dc3);
+  if (sk === 'nombre') list.sort((a, b) => safeEmpresa(a).localeCompare(safeEmpresa(b)));
+  else if (sk === 'riesgo') list.sort((a, b) => risk(b) - risk(a) || safeNum(b.registros) - safeNum(a.registros));
+  else list.sort((a, b) => safeNum(b.registros) - safeNum(a.registros) || safeEmpresa(a).localeCompare(safeEmpresa(b)));
+
+  if (!list.length) {
+    el.style.display = 'block';
+    el.appendChild(el_('p', 'empty-box', 'Ninguna empresa coincide con la búsqueda.'));
+    return;
+  }
   el.style.display = '';
+
   list.forEach((r) => {
-    try {
-    const open = () => goView({ ver: r.empresa, vista: null, pq: null, pe: null });
-    const c = el_('article', 'tpf-card click'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Abrir ' + r.empresa);
-    const hd = el_('div', 'tpf-head'); const id = el_('div', 'tpf-id');
+    const name = safeEmpresa(r);
+    const personas = safeNum(r.personas), registros = safeNum(r.registros);
+    const aprobados = safeNum(r.aprobados), pendientes = safeNum(r.pendientes);
+    const noAprobados = safeNum(r.no_aprobados), sinDc3 = safeNum(r.aprobados_sin_dc3);
+    const pct = safeNum(r.pct_aprobado);
+    const c = el_('article', 'tpf-card click');
+    c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Abrir ' + name);
+
+    const open = () => goView({ ver: name, vista: null, pq: null, pe: null });
+    const hd = el_('div', 'tpf-head');
+    const id = el_('div', 'tpf-id');
     const sub = el_('span');
-    sub.append(val(r, 'personas'), document.createTextNode(r.personas === 1 ? ' persona · ' : ' personas · '), val(r, 'registros'), document.createTextNode(r.registros === 1 ? ' registro' : ' registros'));
+    sub.append(safeValue({ ...r, personas }, 'personas'));
+    sub.append(document.createTextNode(personas === 1 ? ' persona · ' : ' personas · '));
+    sub.append(safeValue({ ...r, registros }, 'registros'));
+    sub.append(document.createTextNode(registros === 1 ? ' registro' : ' registros'));
+
     const chips = el_('div', 'tpf-chips');
-    chips.appendChild(r.no_aprobados ? el_('span', 'load-chip crit', 'Con no aprobados') : (r.pendientes || r.aprobados_sin_dc3) ? el_('span', 'load-chip warn', 'Con pendientes') : el_('span', 'load-chip ok', 'Al día'));
-    id.append(el_('b', null, r.empresa), sub, chips); hd.append(empAvatarG(r.empresa), id); c.appendChild(hd);
-    const keyInfo = window.__claveEmpresaInfo(r.empresa);
-    {
-      const keyLine = el_('div', 'tpf-row');
-      const puedeVerClaves = Array.isArray(D.clavesEmpresa) && D.clavesEmpresa.length > 0;
-      const keyText = keyInfo && keyInfo.clave
-        ? String(keyInfo.clave) + (keyInfo.vigencia ? ' · Vigente hasta ' + keyInfo.vigencia : '')
-        : (keyInfo && keyInfo.activo === false ? 'Empresa inactiva' : (puedeVerClaves ? 'Pendiente de generar' : 'Sin permiso para consultar'));
-      keyLine.append(el_('span', null, 'Clave de capacitación'), el_('b', null, keyText));
-      c.appendChild(keyLine);
+    chips.appendChild(noAprobados
+      ? el_('span', 'load-chip crit', 'Con no aprobados')
+      : (pendientes || sinDc3)
+        ? el_('span', 'load-chip warn', 'Con pendientes')
+        : el_('span', 'load-chip ok', 'Al día'));
+    id.append(el_('b', null, name), sub, chips);
+
+    // El avatar y el indicador de giro son complementarios: si fallan,
+    // no deben impedir que se muestre la tarjeta de la empresa.
+    try { hd.appendChild(empAvatarG(name)); }
+    catch (avatarError) {
+      console.warn('Matriz: avatar no disponible para', name, avatarError);
+      hd.appendChild(avatar(name, '', ''));
     }
-    const row = el_('div', 'tpf-row'); row.appendChild(el_('span', null, 'Aprobación'));
-    const pb = el_('b'); pb.append(mark(el_('span', null, r.pct_aprobado.toFixed(1)), 'por_empresa', 'pct_aprobado', wEmp(r.empresa)), document.createTextNode('%')); row.appendChild(pb); c.appendChild(row);
+    hd.appendChild(id);
+    c.appendChild(hd);
+
+    let keyInfo = null;
+    try {
+      if (typeof window.__claveEmpresaInfo === 'function') keyInfo = window.__claveEmpresaInfo(name);
+    } catch (keyError) {
+      console.warn('Matriz: no se pudo consultar la clave de', name, keyError);
+    }
+    const keyLine = el_('div', 'tpf-row');
+    const puedeVerClaves = !!(window.__MATRIZ && Array.isArray(window.__MATRIZ.clavesEmpresa));
+    const keyText = keyInfo && keyInfo.clave
+      ? safeText(keyInfo.clave) + (keyInfo.vigencia ? ' · Vigente hasta ' + safeText(keyInfo.vigencia) : '')
+      : (keyInfo && keyInfo.activo === false ? 'Empresa inactiva' : (puedeVerClaves ? 'Pendiente de generar' : 'Sin información de clave'));
+    keyLine.append(el_('span', null, 'Clave de capacitación'), el_('b', null, keyText));
+    c.appendChild(keyLine);
+
+    const row = el_('div', 'tpf-row');
+    row.appendChild(el_('span', null, 'Aprobación'));
+    const pb = el_('b');
+    const pctSpan = el_('span', null, pct.toFixed(1));
+    try { mark(pctSpan, 'por_empresa', 'pct_aprobado', wEmp(name)); } catch (_) {}
+    pb.append(pctSpan, document.createTextNode('%'));
+    row.appendChild(pb);
+    c.appendChild(row);
+
     const bar = el_('div', 'tpf-bar');
-    [['aprobados', 'ok'], ['pendientes', 'warn'], ['no_aprobados', 'crit']].forEach(([f, k]) => {
-      if (!r[f]) return; const i = el_('i', k); i.style.width = (r[f] / r.registros * 100) + '%'; bar.appendChild(i);
+    [['aprobados', aprobados, 'ok'], ['pendientes', pendientes, 'warn'], ['no_aprobados', noAprobados, 'crit']].forEach(([field, value, cls]) => {
+      if (!value || !registros) return;
+      const i = el_('i', cls);
+      i.style.width = Math.max(0, Math.min(100, value / registros * 100)) + '%';
+      bar.appendChild(i);
     });
     c.appendChild(bar);
+
     const st = el_('div', 'tpf-stats');
-    st.append(statTile(r, 'aprobados', 'aprobados', 'ok'), statTile(r, 'pendientes', 'pendientes', 'warn'), statTile(r, 'no_aprobados', 'no aprobados', 'crit'), statTile(r, 'aprobados_sin_dc3', 'sin DC-3', 'warn'));
+    st.append(
+      safeStat({ ...r, aprobados }, 'aprobados', 'aprobados', 'ok'),
+      safeStat({ ...r, pendientes }, 'pendientes', 'pendientes', 'warn'),
+      safeStat({ ...r, no_aprobados: noAprobados }, 'no_aprobados', 'no aprobados', 'crit'),
+      safeStat({ ...r, aprobados_sin_dc3: sinDc3 }, 'aprobados_sin_dc3', 'sin DC-3', 'warn')
+    );
     c.appendChild(st);
-    const exn = examPeople(r.empresa);
-    if (exn.length) { c.classList.add('has-exam'); c.appendChild(examBadge('Examen de seguridad industrial: ' + exn.length + (exn.length === 1 ? ' persona de esta empresa lo hizo' : ' personas de esta empresa lo hicieron'))); const er = el_('div', 'tpf-row'); er.appendChild(el_('span', null, 'Examen de seguridad')); er.appendChild(el_('b', null, exn.length + (exn.length === 1 ? ' persona' : ' personas'))); c.appendChild(er); }
-    if (r.no_aprobados) c.appendChild(aviso('crit', IC_WARN, r, 'no_aprobados', r.no_aprobados === 1 ? 'no aprobado: requiere acción' : 'no aprobados: requieren acción'));
-    if (r.aprobados_sin_dc3) c.appendChild(aviso('warn', IC_CLOCK, r, 'aprobados_sin_dc3', r.aprobados_sin_dc3 === 1 ? 'aprobado sin expediente DC-3' : 'aprobados sin expediente DC-3'));
-    const ac = el_('div', 'tpf-actions'); const b = el_('button', 'btn btn-ghost btn-sm', 'Ver perfil →'); b.type = 'button'; ac.appendChild(b); c.appendChild(ac);
-    c.addEventListener('click', open);
-    c.addEventListener('keydown', (e) => { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
-    el.appendChild(c);
-    } catch (err) {
-      console.error('Safety KTMEX matriz: no se pudo dibujar una empresa', r, err);
-      const fallbackName = String((r && (r.empresa || r.compania || r.empresaNombre)) || 'Empresa sin nombre');
-      const fallback = el_('article', 'tpf-card');
-      fallback.append(el_('b', null, fallbackName), el_('p', 'help', 'No fue posible mostrar todos los detalles de esta empresa. Actualiza la matriz o revisa el registro.'));
-      el.appendChild(fallback);
+
+    let examCount = 0;
+    try { examCount = Array.isArray(examPeople(name)) ? examPeople(name).length : 0; } catch (_) {}
+    if (examCount) {
+      c.classList.add('has-exam');
+      c.appendChild(examBadge('Examen de seguridad industrial: ' + examCount + (examCount === 1 ? ' persona de esta empresa lo hizo' : ' personas de esta empresa lo hicieron')));
+      const er = el_('div', 'tpf-row');
+      er.append(el_('span', null, 'Examen de seguridad'), el_('b', null, examCount + (examCount === 1 ? ' persona' : ' personas')));
+      c.appendChild(er);
     }
+
+    const addNotice = (cls, icon, field, value, message) => {
+      if (!value) return;
+      const d = el_('div', 'tpf-aviso ' + cls);
+      d.insertAdjacentHTML('afterbegin', icon);
+      const span = el_('span');
+      span.append(safeValue({ ...r, [field]: value }, field), document.createTextNode(' ' + message));
+      d.appendChild(span);
+      c.appendChild(d);
+    };
+    addNotice('crit', IC_WARN, 'no_aprobados', noAprobados, noAprobados === 1 ? 'no aprobado: requiere acción' : 'no aprobados: requieren acción');
+    addNotice('warn', IC_CLOCK, 'aprobados_sin_dc3', sinDc3, sinDc3 === 1 ? 'aprobado sin expediente DC-3' : 'aprobados sin expediente DC-3');
+
+    const ac = el_('div', 'tpf-actions');
+    const b = el_('button', 'btn btn-ghost btn-sm', 'Ver perfil →');
+    b.type = 'button';
+    b.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+    ac.appendChild(b);
+    c.appendChild(ac);
+    c.addEventListener('click', open);
+    c.addEventListener('keydown', (e) => {
+      if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); }
+    });
+    el.appendChild(c);
   });
 });
-
 
 const FIELDS = [['N° de registro', 'n'], ['Fecha de curso', 'fecha'], ['Tipo', 'tipo'], ['Resultado', 'estado'], ['Expediente DC-3', 'dc3'], ['Ruta del expediente', 'ruta'], ['IMSS vigente', 'imss_nota'], ['Estatus IMSS', 'imss_estado'], ['Observaciones', 'obs']];
 
