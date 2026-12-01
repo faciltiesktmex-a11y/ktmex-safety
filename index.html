@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.7';
+window.FRONT_VERSION = '0.15.8';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -204,13 +204,13 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 .pf .nvp{font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="xlsx-fill.js?v=0.15.7" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.7" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.7" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.7" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.7" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.7" charset="utf-8"></script>
-<script src="board.js?v=0.15.7" charset="utf-8"></script>
+<script src="xlsx-fill.js?v=0.15.8" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.8" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.8" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.8" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.8" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.8" charset="utf-8"></script>
+<script src="board.js?v=0.15.8" charset="utf-8"></script>
 </head>
 <body>
 
@@ -2439,6 +2439,10 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
+  '0.15.8': [
+    L('Corrección del aviso de archivos: ahora comprueba que los módulos JavaScript estén cargados, sin exigir que la etiqueta interna de cada módulo sea idéntica a la versión de la interfaz.','Missing-files notice corrected: it now checks that JavaScript modules are loaded without requiring each module internal version label to exactly match the interface version.'),
+    L('Se restauró el aviso de novedades para esta actualización y se evita marcar una versión como vista cuando no tiene una lista de cambios.','The release notes notice was restored for this update, and a version is no longer marked as seen when it has no release notes.')
+  ],
   '0.15.5': [ L('Matriz de contratistas: renderizado tolerante a registros incompletos; las empresas no desaparecen si un registro tiene campos vacíos. Acceso directo para iniciar cursos como personal interno desde la pestaña Cursos.','Contractor matrix: resilient rendering for incomplete records; companies remain visible when a record has blank fields. Direct access to start courses as internal staff from the Courses tab.') ],
   '0.15.5': [ L('La clave de capacitación de cada empresa ahora aparece en las tarjetas, perfiles y tabla de la Matriz de contratistas, con su vigencia.','Each company training key now appears in Contractor Matrix cards, profiles and table, with its expiry.'),
     L('El layout de incidentes normaliza los IDs de zona y muestra eventos ubicados, eventos sin zona y sus áreas; no inventa ubicaciones a partir de áreas generales.','The incident layout normalizes zone IDs and shows located events, events without zones and their areas; it does not guess locations from broad areas.'),
@@ -2488,15 +2492,15 @@ const NOVEDADES = {
   ]
 };
 let AVISO_MOSTRADO = '';
-// Si formatos.js (o tablero.js) no son de esta misma versión, la figura del cuerpo, el layout y los formatos fallan.
-// Pasa cuando en GitHub no se subieron todos los archivos de la versión: se avisa en vez de dejar secciones en blanco.
+// Los módulos auxiliares pueden conservar su propia versión interna cuando siguen siendo compatibles.
+// El aviso debe detectar ausencia real de carga, no una diferencia de etiqueta entre módulos e interfaz.
 function revisarArchivos(){
   const falta = [];
-  if(!window.KF || window.KF.VERSION !== window.FRONT_VERSION) falta.push('formatos.js');
-  if(!window.KTB || window.KTB.VERSION !== window.FRONT_VERSION) falta.push('tablero.js');
+  if(!window.KF) falta.push('formatos.js');
+  if(!window.KTB) falta.push('tablero.js');
   if(!window.KTLAYOUT) falta.push('layout-zonas.js');
-  if(!window.KEJ || window.KEJ.VERSION !== window.FRONT_VERSION) falta.push('ejercicios.js');
-  if(!window.KBD || window.KBD.VERSION !== window.FRONT_VERSION) falta.push('board.js');
+  if(!window.KEJ) falta.push('ejercicios.js');
+  if(!window.KBD) falta.push('board.js');
   if(!falta.length || document.getElementById('aviso-archivos')) return;
   const d = document.createElement('div'); d.id = 'aviso-archivos'; d.className = 'aviso-version'; d.setAttribute('role','alert'); d.style.background = '#7F1D1D';
   d.innerHTML = `<i class="fas fa-triangle-exclamation" style="color:#FCA5A5"></i><span>${esc(uiText(L('Faltan archivos de esta versión en el sitio','Files of this version are missing on the site')))} (v${esc(window.FRONT_VERSION)}): <b class="no-i18n">${esc(falta.join(', '))}</b>. ${esc(uiText(L('Súbelos a GitHub junto con index.html.','Upload them to GitHub together with index.html.')))}</span><button class="x-btn" type="button" aria-label="Cerrar">✕</button>`;
@@ -2523,9 +2527,16 @@ function mostrarAvisoVersion(v){
   document.body.appendChild(d);
 }
 function mostrarNovedades(){
-  let visto = ''; try{ visto = localStorage.getItem('ktmex_safety_version_vista') || ''; localStorage.setItem('ktmex_safety_version_vista', window.FRONT_VERSION); }catch(e){ return; }
   const lista = NOVEDADES[window.FRONT_VERSION];
-  if(!visto || visto === window.FRONT_VERSION || !lista) return;   // primera vez en este equipo o ya vista
+  if(!lista || !lista.length) return; // No marcar como vista una versión sin notas.
+  let visto = '';
+  const marca = 'ktmex_safety_novedades_vista_' + window.FRONT_VERSION;
+  try{
+    visto = localStorage.getItem('ktmex_safety_version_vista') || '';
+    if(!visto || visto === window.FRONT_VERSION || localStorage.getItem(marca) === '1') return;
+    localStorage.setItem('ktmex_safety_version_vista', window.FRONT_VERSION);
+    localStorage.setItem(marca, '1');
+  }catch(e){ return; }
   modal(1, L('Novedades de la versión','What is new in version')+' '+window.FRONT_VERSION, `<p class="help">${esc(L('El sistema se actualizó. Esto es lo nuevo:','The system was updated. This is new:'))}</p><ul style="margin:0;padding-left:20px;font-size:.88rem;line-height:1.6">${lista.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`,
     `<button class="btn-p" type="button" onclick="closeModal('m-gen')">${esc(L('Entendido','Got it'))}</button>`, '');
 }
