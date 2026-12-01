@@ -685,6 +685,10 @@ img{max-width:100%}
     }
     return [];
   })();
+  // Compartir la lista con los demás bloques <script> de esta página.
+  // Las constantes declaradas dentro de esta IIFE no son visibles fuera de ella.
+  window.__CLAVES_EMPRESA = CLAVES_EMPRESA;
+
   const claveEmpresaInfo = (nombre) => {
     const k = normEmpresaKey(nombre);
     if (!k) return null;
@@ -1219,7 +1223,7 @@ dash.draw('home-grid', (el) => {
       console.warn('Matriz: no se pudo consultar la clave de', name, keyError);
     }
     const keyLine = el_('div', 'tpf-row');
-    const puedeVerClaves = CLAVES_EMPRESA.length > 0;
+    const puedeVerClaves = Array.isArray(window.__CLAVES_EMPRESA) && window.__CLAVES_EMPRESA.length > 0;
     const keyText = keyInfo && keyInfo.clave
       ? safeText(keyInfo.clave) + (keyInfo.vigencia ? ' · Vigente hasta ' + safeText(keyInfo.vigencia) : '')
       : (keyInfo && keyInfo.activo === false ? 'Empresa inactiva' : (puedeVerClaves ? 'Pendiente de generar' : 'Sin información de clave'));
@@ -1368,7 +1372,7 @@ dash.draw('emp-view', (el) => {
   const keyCard = el_('section', 'sec-box');
   keyCard.style.marginTop = '12px'; keyCard.style.padding = '12px 14px';
   const keyTitle = el_('b', null, 'Clave de capacitación');
-  const keyValue = el_('div', 'role-sub', keyInfo && keyInfo.clave ? keyInfo.clave : (CLAVES_EMPRESA.length ? 'Sin clave registrada en Empresas' : 'No disponible para este perfil'));
+  const keyValue = el_('div', 'role-sub', keyInfo && keyInfo.clave ? keyInfo.clave : ((Array.isArray(window.__CLAVES_EMPRESA) && window.__CLAVES_EMPRESA.length) ? 'Sin clave registrada en Empresas' : 'No disponible para este perfil'));
   keyValue.style.fontFamily = 'monospace'; keyValue.style.fontSize = '1.05rem'; keyValue.style.fontWeight = '800'; keyValue.style.marginTop = '5px';
   keyCard.append(keyTitle, keyValue);
   if (keyInfo && keyInfo.vigencia) keyCard.appendChild(el_('p', 'cm-foot', 'Vigencia: ' + keyInfo.vigencia + (keyInfo.activo ? '' : ' · Empresa inactiva')));
