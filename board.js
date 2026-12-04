@@ -618,6 +618,6 @@
     pintar();
     return { refrescar: pintar };
   }
-  root.KBD = { render, VERSION: '0.15.5', SECCIONES, DIMS };
+  root.KBD = { render, VERSION: '0.15.4', SECCIONES, DIMS };
   root.KCS = { estilo: estiloDe, construir, panel, cerrarPanel, descargar, boton: BOTON, css: cssKCS, TIPOS: TIPOS.map(t => t[0]) };
 })(typeof window !== 'undefined' ? window : this);

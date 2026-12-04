@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.8';
+window.FRONT_VERSION = '0.15.9';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -202,15 +202,21 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 .pf .firma{height:52px;vertical-align:bottom;font-size:7.5pt}
 .pf .fotos{display:flex;gap:6px;flex-wrap:wrap}.pf .fotos img{max-width:48%;max-height:260px;object-fit:contain;border:1px solid #000}
 .pf .nvp{font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* Vista de perspectiva para gráficas de pastel: efecto visual 3D, sin alterar los datos. */
+#kpi-body.pastel-3d canvas[data-chart-kind="pie"],
+#kpi-body.pastel-3d canvas[data-chart-kind="doughnut"] { transform: perspective(900px) rotateX(48deg) scaleY(.88); transform-origin:center center; filter:drop-shadow(0 12px 5px rgba(15,23,42,.18)); }
+#kpi-body canvas[data-chart-kind="pie"],#kpi-body canvas[data-chart-kind="doughnut"] { transition:transform .25s ease,filter .25s ease; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="xlsx-fill.js?v=0.15.8" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.8" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.8" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.8" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.8" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.8" charset="utf-8"></script>
-<script src="board.js?v=0.15.8" charset="utf-8"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="xlsx-fill.js?v=0.15.9" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.9" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.9" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.9" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.9" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.9" charset="utf-8"></script>
+<script src="board.js?v=0.15.9" charset="utf-8"></script>
 </head>
 <body>
 
@@ -1483,7 +1489,7 @@ function renderEventos(){
   const com = EV_TAB==='COMUNICADO';
   const tabs = [['COMUNICADO',L('Comunicados','Communications'),'fa-bullhorn'],['ALERTA',L('Alertas','Alerts'),'fa-triangle-exclamation']];
   if(esGestor()) tabs.push(['REGLAS',L('Reglamento interno','Internal rules'),'fa-book']);
-  const acc = esGestor() && EV_TAB!=='REGLAS' ? `<button class="btn-p btn-sm" type="button" onclick="abrirEvento(null,'${EV_TAB}')"><i class="fas fa-plus" style="margin-right:6px"></i>${esc(com?L('Nuevo comunicado','New communication'):L('Nueva alerta','New alert'))}</button>` : '';
+  const acc = esGestor() && EV_TAB!=='REGLAS' ? `${com?`<button class="btn-g btn-sm" type="button" onclick="abrirComunicadoProveedor()"><i class="fas fa-file-signature" style="margin-right:6px"></i>${esc(L('Comunicado a proveedores','Supplier safety communication'))}</button>`:''}<button class="btn-p btn-sm" type="button" onclick="abrirEvento(null,'${EV_TAB}')"><i class="fas fa-plus" style="margin-right:6px"></i>${esc(com?L('Nuevo comunicado','New communication'):L('Nueva alerta','New alert'))}</button>` : '';
   let h = cabecera(L('Comunicados y alertas','Communications and alerts'), L('Comunicado KQMS-SA-FO-014 (lesión, tratamiento médico, primer auxilio, daño a la propiedad, casi accidente) y alerta KQMS-SA-FO-005 (actos inseguros), en su formato y en español / inglés.','Communication KQMS-SA-FO-014 and alert KQMS-SA-FO-005, in their form and in Spanish / English.'), acc) + pestanas(tabs, EV_TAB, 'tabEventos');
   if(EV_TAB==='REGLAS'){ $('eventos-body').innerHTML = h + htmlReglamento(); return; }
   const aniosEv = [...new Set(EV.filter(e=>e.clase===EV_TAB).map(e=>String(e.fecha||'').slice(0,4)).filter(a=>/^\d{4}$/.test(a)))].sort().reverse();
@@ -1494,6 +1500,79 @@ function renderEventos(){
     <td style="white-space:nowrap"><button class="btn-g btn-sm" type="button" onclick="verEvento('${e.id}')" title="${esc(L('Ver formato','View form'))}" aria-label="${esc(L('Ver formato','View form'))}"><i class="fas fa-eye"></i></button>${esGestor()?` <button class="btn-g btn-sm" type="button" onclick="abrirEvento('${e.id}')" title="${esc(L('Editar','Edit'))}" aria-label="${esc(L('Editar','Edit'))}"><i class="fas fa-pen"></i></button>`:''}</td></tr>`).join(''):vacio(8, L('Todavía no hay registros.','No records yet.'))}</tbody></table></div></section>`;
   $('eventos-body').innerHTML = h;
 }
+
+function abrirComunicadoProveedor(){
+  const fecha = hoy();
+  const body = `
+    <p class="help">SGS-FO-05 · Formato de comunicación de seguridad para contratistas y proveedores / Safety communication for contractors.</p>
+    <div class="grid-3">
+      ${fld('Fecha / Date',inp('sp-fecha',fecha,'type="date" required'))}
+      ${fld('Compañía / Company',inp('sp-compania','','required'))}
+      ${fld('Ubicación / Location',inp('sp-ubicacion','','required'))}
+    </div>
+    <div class="grid-3">
+      ${fld('Clasificación / Classification',sel('sp-clasificacion',['Lesión','Primeros auxilios','Daño a la propiedad','Casi sucede','Otro'].map(x=>({v:x,t:x}))))}
+      ${fld('Incidente / Incident',inp('sp-incidente',''))}
+      ${fld('Accidente / Accident',inp('sp-accidente',''))}
+    </div>
+    <div class="grid-2">${fld('Hora del evento / Event time',inp('sp-hora','','type="time"'))}${fld('STOP 6 · Clasificación',sel('sp-severidad',['Sin lesión','Primeros auxilios','Tratamiento médico','Restricción','Incapacidad','Fatalidad'].map(x=>({v:x,t:x}))))}</div>
+    ${fld('STOP 6 · Riesgo / STOP 6 Risk',sel('sp-riesgo',['A · Equipo energizado','B · Objetos pesados','C · Vehículos','D · Caída de altura','E · Descarga eléctrica','F · Objetos calientes','Cortadura','Caída al caminar','No aplica'].map(x=>({v:x,t:x}))))}
+    ${fld('¿Qué ocurrió? / What happened?',ta('sp-que','','rows="3" required'))}
+    ${fld('¿Cómo ocurrió? / How did it happen?',ta('sp-como','','rows="3" required'))}
+    ${fld('Evidencia / Evidence',ta('sp-evidencia','','rows="2"'))}
+    ${fld('Contramedida inmediata / Immediate countermeasure',ta('sp-contramedida','','rows="3"'))}
+    ${fld('Responsable / Responsible',inp('sp-responsable',''))}
+    <p class="help">Al guardar, el comunicado se registra en una hoja independiente llamada ComunicadosProveedores. No modifica los registros de incidentes FO-014.</p>`;
+  const foot=`<button class="btn-g" type="button" onclick="closeModal('m-gen')">${esc(L('Cancelar','Cancel'))}</button><button class="btn-p" type="button" onclick="guardarComunicadoProveedor()"><i class="fas fa-save"></i> ${esc(L('Guardar y generar formato','Save and generate form'))}</button>`;
+  modal(1,L('Comunicado de seguridad para proveedores','Supplier safety communication'),body,foot,'wide');
+}
+async function guardarComunicadoProveedor(){
+  const datos={fecha:val('sp-fecha'),compania:val('sp-compania'),ubicacion:val('sp-ubicacion'),clasificacion:val('sp-clasificacion'),incidente:val('sp-incidente'),accidente:val('sp-accidente'),hora:val('sp-hora'),stopSeveridad:val('sp-severidad'),stopRiesgo:val('sp-riesgo'),queOcurrio:val('sp-que'),comoOcurrio:val('sp-como'),evidencia:val('sp-evidencia'),contramedida:val('sp-contramedida'),responsable:val('sp-responsable')};
+  if(!datos.fecha||!datos.compania||!datos.ubicacion||!datos.queOcurrio||!datos.comoOcurrio){toast(L('Completa fecha, compañía, ubicación y las dos descripciones.','Complete date, company, location and both descriptions.'),'err');return;}
+  const r=await llamar({action:'proveedorComunicadoGuardar',token:tok(),datos},L('Comunicado de proveedor guardado.','Supplier communication saved.'));
+  if(!r)return;
+  closeModal('m-gen');
+  const escp=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>${r.folio}</title><style>body{font:14px Arial;color:#172033;margin:28px}h1{font-size:21px}h2{font-size:14px;background:#eef3fb;padding:8px}table{width:100%;border-collapse:collapse}td{border:1px solid #cbd5e1;padding:9px;vertical-align:top}.label{font-weight:bold;width:24%}.muted{color:#64748b;font-size:11px}@media print{button{display:none}}</style></head><body><h1>KTMEX SAFETY · SGS-FO-05</h1><h2>COMUNICACIÓN DE SEGURIDAD PARA CONTRATISTAS Y PROVEEDORES / SAFETY COMMUNICATION</h2><p><b>Folio:</b> ${r.folio}</p><table>${[['Fecha / Date',datos.fecha],['Compañía / Company',datos.compania],['Ubicación / Location',datos.ubicacion],['Clasificación / Classification',datos.clasificacion],['Incidente / Accident',datos.incidente+' / '+datos.accidente],['Hora / Time',datos.hora],['STOP 6 · Clasificación',datos.stopSeveridad],['STOP 6 · Riesgo',datos.stopRiesgo],['¿Qué ocurrió? / What happened?',datos.queOcurrio],['¿Cómo ocurrió? / How did it happen?',datos.comoOcurrio],['Evidencia / Evidence',datos.evidencia],['Contramedida inmediata / Immediate countermeasure',datos.contramedida],['Responsable / Responsible',datos.responsable]].map(a=>`<tr><td class="label">${escp(a[0])}</td><td>${escp(a[1]).replace(/\\n/g,'<br>')}</td></tr>`).join('')}</table><p class="muted">Documento generado por KTMEX Safety. Conservar evidencia y comunicar las contramedidas aplicables.</p><button onclick="window.print()">Imprimir / Guardar PDF</button><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+  const w=window.open('','_blank'); if(w){w.document.write(html);w.document.close();} else toast(L('El navegador bloqueó la ventana de impresión. Permite ventanas emergentes.','The browser blocked the print window. Allow pop-ups.'),'err');
+}
+function abrirEditorDashboard(){
+  const ids=['stop','mz','an']; const labels={stop:L('Clasificación STOP 6','STOP 6 classification'),mz:L('Riesgos por nivel','Risks by level'),an:L('JSA y JRA por estatus','JSA/JRA by status')};
+  const ocultos=Array.isArray(KPG.ocultos)?KPG.ocultos:[];
+  const body=`<p class="help">${esc(L('Selecciona qué gráficos mostrar en el dashboard de Indicadores. La preferencia se guarda para todos los usuarios.','Choose which charts to show on the Indicators dashboard. The preference is saved for all users.'))}</p>${ids.map(id=>`<label style="display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid var(--line)"><input type="checkbox" id="dash-${id}" ${ocultos.includes(id)?'':'checked'}> ${esc(labels[id])}</label>`).join('')}`;
+  modal(1,L('Configurar dashboard','Configure dashboard'),body,`<button class="btn-g" onclick="closeModal('m-gen')">${esc(L('Cancelar','Cancel'))}</button><button class="btn-p" onclick="guardarEditorDashboard()">${esc(L('Guardar cambios','Save changes'))}</button>`,'wide');
+}
+function guardarEditorDashboard(){
+  KPG.ocultos=['stop','mz','an'].filter(id=>!$('dash-'+id).checked);
+  guardarKPG(); closeModal('m-gen'); renderKPI();
+}
+
+function alternarPastel3D(){
+  const host=$('kpi-body'); if(!host)return;
+  host.classList.toggle('pastel-3d');
+  document.querySelectorAll('#kpi-body canvas').forEach(c=>{
+    try{const ch=Chart.getChart(c);if(ch)c.dataset.chartKind=ch.config.type;}catch(e){}
+  });
+  toast(host.classList.contains('pastel-3d')?L('Perspectiva 3D visual activada para gráficos de pastel.','3D perspective view enabled for pie charts.'):L('Vista 2D restaurada.','2D view restored.'));
+}
+async function exportarDashboardPPTX(){
+  if(!window.pptxgen){toast(L('No se cargó el generador PowerPoint. Revisa la conexión.','PowerPoint generator did not load. Check connection.'),'err');return;}
+  const btn=document.getElementById('btn-pptx-dashboard'); if(btn){btn.disabled=true;btn.textContent=L('Generando…','Generating…');}
+  try{
+    const pptx=new pptxgen(); pptx.layout='LAYOUT_WIDE'; pptx.author='KTMEX Safety'; pptx.subject='Indicadores de Seguridad'; pptx.title='KTMEX Safety · Dashboard'; pptx.company='KTMEX';
+    const addHeader=(slide,title)=>{slide.background={color:'F4F7FB'};slide.addText(title,{x:.45,y:.22,w:12.3,h:.42,fontFace:'Aptos Display',fontSize:22,bold:true,color:'14213D'});slide.addText('KTMEX Safety · '+new Date().toLocaleDateString('es-MX'),{x:.48,y:.72,w:12,h:.2,fontSize:9,color:'64748B'});};
+    const kpis=[...document.querySelectorAll('#kpi-body .kpi')].slice(0,12);
+    let s=pptx.addSlide();addHeader(s,'Indicadores de Seguridad · '+(typeof KP_ANIO!=='undefined'?KP_ANIO:'')); 
+    let x=.5,y=1.2; kpis.forEach((el,i)=>{const v=el.querySelector('.v')?.innerText||'',l=el.querySelector('.l')?.innerText||'';const col=i%4,row=Math.floor(i/4);s.addShape(pptx.ShapeType.roundRect,{x:.5+col*3.1,y:1.1+row*1.0,w:2.85,h:.78,rectRadius:.08,line:{color:'D8E0EA'},fill:{color:'FFFFFF'}});s.addText(v,{x:.65+col*3.1,y:1.2+row*1.0,w:2.5,h:.25,fontSize:20,bold:true,color:'1D3557'});s.addText(l,{x:.65+col*3.1,y:1.52+row*1.0,w:2.5,h:.2,fontSize:9,color:'64748B'});});
+    const canvases=[...document.querySelectorAll('#kpi-body canvas')].filter(c=>c.width>80&&c.height>80);
+    canvases.forEach((c,i)=>{const slide=pptx.addSlide();addHeader(slide,c.closest('.card')?.querySelector('h3')?.innerText||('Gráfica '+(i+1)));slide.addImage({data:c.toDataURL('image/png',1),x:.65,y:1.15,w:12.0,h:5.8,sizingCrop:true});});
+    if(!canvases.length){s.addText('No se encontraron gráficas visibles en esta pestaña.',{x:.7,y:2.2,w:11,h:.5,fontSize:18,color:'64748B'});}
+    await pptx.writeFile({fileName:'KTMEX_Safety_Dashboard_'+new Date().toISOString().slice(0,10)+'.pptx'});
+    toast(L('Presentación PowerPoint generada.','PowerPoint presentation generated.'));
+  }catch(e){console.error(e);toast((e&&e.message)||L('No se pudo generar PowerPoint.','Could not generate PowerPoint.'),'err');}
+  finally{if(btn){btn.disabled=false;btn.innerHTML='<i class="fas fa-file-powerpoint"></i> PowerPoint';}}
+}
+
 const biF = (id, v, label, tarea) => `<div class="grid-2">${fld(label+' · '+L('español','Spanish'), (tarea?ta:inp)(id+'-es', (v&&v.es)||'', tarea?'rows="2"':''))}${fld(label+' · '+L('inglés','English'), (tarea?ta:inp)(id+'-en', (v&&v.en)||'', (tarea?'rows="2" ':'')+'placeholder="'+esc(L('Se traduce automáticamente','Translated automatically'))+'"'))}</div>`;
 const biV = id => ({es:val(id+'-es'), en:val(id+'-en')});
 async function abrirEvento(id, clase){
@@ -1726,7 +1805,8 @@ let KG_DEF = {}, KG_SPEC = {}, KG_CH = {}, KG_ITEMS = {}, KG_ABIERTA = null, KPG
 const puedeKG = () => !!(KP && KP.puedeEditarGraficas) && !!window.KCS;
 function tarjetaKG(id, extra){
   const st = window.KCS ? KCS.estilo(KPG.kpi[id], {type:KG_DEF[id].type, height:280}) : {height:280, titulo:''};
-  return `<section class="card chart-card" data-kg="${id}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3 id="kgt-${id}">${esc(st.titulo || KG_DEF[id].t)}</h3>${puedeKG()?KCS.boton(LANG==='en',`onclick="abrirKG('${id}')"`):''}</div>
+  const oculto = Array.isArray(KPG.ocultos) && KPG.ocultos.includes(id);
+  return `<section class="card chart-card" data-kg="${id}" style="${oculto?'display:none':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3 id="kgt-${id}">${esc(st.titulo || KG_DEF[id].t)}</h3>${puedeKG()?KCS.boton(LANG==='en',`onclick="abrirKG('${id}')"`):''}</div>
     <div id="kgc-${id}" style="position:relative;height:${st.height}px"><canvas id="ch-${id}"></canvas></div>${extra||''}</section>`;
 }
 function dibujarKG(id){
@@ -1770,7 +1850,7 @@ async function renderKPI(){
   KPG = KP.graficas = (KP.graficas && typeof KP.graficas==='object') ? KP.graficas : {}; KPG.kpi = KPG.kpi||{}; KPG.tablero = KPG.tablero||{};   // mismo objeto: no se pierden cambios al cambiar de pestaña o año
   const tabsKP = pestanas([['ind',L('Indicadores','Indicators'),'fa-chart-column'],['tablero',L('Tablero de incidentes','Incident dashboard'),'fa-table-cells-large']], KP_TAB, 'tabKPI');
   if(KP_TAB==='tablero'){
-    $('kpi-body').innerHTML = cabecera(L('Indicadores','Indicators'), L('Análisis integrado de incidentes y seguimiento de contramedidas.','Integrated incident analysis and countermeasure follow-up.')) + tabsKP + `<div id="kp-tablero"><p class="help">${esc(L('Cargando tablero…','Loading dashboard…'))}</p></div>`;
+    $('kpi-body').innerHTML = cabecera(L('Indicadores','Indicators'), L('Análisis integrado de incidentes y seguimiento de contramedidas.','Integrated incident analysis and countermeasure follow-up.'), `<button class="btn-g btn-sm" type="button" onclick="alternarPastel3D()"><i class="fas fa-chart-pie"></i> 3D pastel</button><button class="btn-p btn-sm" id="btn-pptx-dashboard" onclick="exportarDashboardPPTX()"><i class="fas fa-file-powerpoint"></i> PowerPoint</button>`) + tabsKP + `<div id="kp-tablero"><p class="help">${esc(L('Cargando tablero…','Loading dashboard…'))}</p></div>`;
     const br = await llamar({action:'boardDatos', token:tok()});
     if(!br) return;
     if(!window.KBD){ $('kp-tablero').innerHTML = `<div class="err-box">${esc(L('No se cargó board.js. Súbelo a GitHub junto con index.html.','board.js was not loaded. Upload it to GitHub with index.html.'))}</div>`; return; }
@@ -1793,9 +1873,9 @@ async function renderKPI(){
   KG_DEF = {
     stop:{t:L('Clasificación STOP 6','STOP 6 classification'), type:'bar'},
     mz:{t:L('Matriz: riesgos por nivel vigente','Matrix: risks by current level'), type:'bar'}, an:{t:L('JSA y JRA por estatus','JSA and JRA by status'), type:'bar'} };
-  const accionesKPI = (esGestor()?`<button class="btn-g btn-sm" type="button" onclick="abrirEditorDatosIndicadores(false)"><i class="fas fa-pen-to-square" style="margin-right:6px"></i>${esc(L('Editar datos fuente','Edit source data'))}</button>`:'') + sel('kp-anio',anios,KP_ANIO,undefined,'onchange="KP_ANIO=this.value;renderKPI()" style="width:auto"');
+  const accionesKPI = `<button class="btn-g btn-sm" type="button" onclick="abrirEditorDashboard()"><i class="fas fa-sliders" style="margin-right:6px"></i>${esc(L('Configurar dashboard','Configure dashboard'))}</button><button class="btn-g btn-sm" type="button" onclick="alternarPastel3D()"><i class="fas fa-chart-pie" style="margin-right:6px"></i>3D pastel</button><button class="btn-p btn-sm" id="btn-pptx-dashboard" type="button" onclick="exportarDashboardPPTX()"><i class="fas fa-file-powerpoint" style="margin-right:6px"></i>PowerPoint</button>` + (esGestor()?`<button class="btn-g btn-sm" type="button" onclick="abrirEditorDatosIndicadores(false)"><i class="fas fa-pen-to-square" style="margin-right:6px"></i>${esc(L('Editar datos fuente','Edit source data'))}</button>`:'') + sel('kp-anio',anios,KP_ANIO,undefined,'onchange="KP_ANIO=this.value;renderKPI()" style="width:auto"');
   $('kpi-body').innerHTML = cabecera(L('Indicadores','Indicators'), L('Se calculan solos a partir de los comunicados, alertas, análisis y la matriz. Los cambios de datos se guardan en el registro original.','Calculated automatically from communications, alerts, analyses and the matrix. Data changes are saved to the original record.'), accionesKPI) + tabsKP
-    + `<div class="grid-4" style="margin-bottom:12px">${k(diasSin===null?'—':diasSin, L('Días sin accidentes','Days without accidents'),'#15803D')}${k(cuenta('Accidente'),L('Accidentes','Accidents'),'#B91C1C')}${k(cuenta('Incidente'),L('Incidentes','Incidents'))}${k(cuenta('Casi accidente'),L('Casi accidentes','Near misses'))}${k(cuenta('Daño a la propiedad'),L('Daños a la propiedad','Property damage'))}${k(ale.length,L('Alertas de actos inseguros','Unsafe-act alerts'),'#B45309')}${k(dias,L('Días perdidos','Lost days'))}${k(TF+' / '+TG, L('Tasa de frecuencia / gravedad','Frequency / severity rate'))}</div>
+    + `<div class="grid-4" style="margin-bottom:12px">${k(diasSin===null?'—':diasSin, L('Días sin accidentes','Days without accidents'),'#15803D')}${k(cuenta('Accidente'),L('Accidentes','Accidents'),'#B91C1C')}${k(cuenta('Incidente'),L('Incidentes','Incidents'))}${k(cuenta('Casi accidente'),L('Casi accidentes','Near misses'))}${k(cuenta('Daño a la propiedad'),L('Daños a la propiedad','Property damage'))}${k(ale.length,L('Alertas de actos inseguros','Unsafe-act alerts'),'#B45309')}${k(ale.filter(e=>!['Cerrada','Cerrado','Resuelta','Resuelto'].includes(String(e.estatus||'').trim())).length,L('Alertas abiertas / en seguimiento','Open / follow-up alerts'),'#B91C1C')}${k(ale.filter(e=>['Cerrada','Cerrado','Resuelta','Resuelto'].includes(String(e.estatus||'').trim())).length,L('Alertas cerradas','Closed alerts'),'#15803D')}${k(dias,L('Días perdidos','Lost days'))}${k(TF+' / '+TG, L('Tasa de frecuencia / gravedad','Frequency / severity rate'))}</div>
     <p class="help" style="margin:-4px 0 14px">${esc(`Tasa de frecuencia = accidentes × ${base.toLocaleString('es-MX')} ÷ horas-hombre. Tasa de gravedad = días perdidos × ${base.toLocaleString('es-MX')} ÷ horas-hombre. Horas-hombre del año: ${horas.toLocaleString('es-MX')}.`)}</p>
     <div class="grid-2">${tarjetaKG('stop')}
     ${tarjetaKG('mz')}${tarjetaKG('an', '<p class="help" id="kp-an"></p>')}</div>
@@ -2439,6 +2519,11 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
+  '0.15.9': [
+    L('Dashboard: se agregó configuración para mostrar u ocultar gráficos y exportación a PowerPoint.','Dashboard: added chart visibility settings and PowerPoint export.'),
+    L('Alertas: el indicador ahora separa alertas abiertas/en seguimiento y cerradas.','Alerts: the indicator now separates open/follow-up and closed alerts.'),
+    L('Proveedores: nuevo formato SGS-FO-05 con registro independiente y salida para impresión/PDF.','Suppliers: new SGS-FO-05 form with separate records and print/PDF output.')
+  ],
   '0.15.8': [
     L('Corrección del aviso de archivos: ahora comprueba que los módulos JavaScript estén cargados, sin exigir que la etiqueta interna de cada módulo sea idéntica a la versión de la interfaz.','Missing-files notice corrected: it now checks that JavaScript modules are loaded without requiring each module internal version label to exactly match the interface version.'),
     L('Se restauró el aviso de novedades para esta actualización y se evita marcar una versión como vista cuando no tiene una lista de cambios.','The release notes notice was restored for this update, and a version is no longer marked as seen when it has no release notes.')

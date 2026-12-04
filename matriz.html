@@ -671,35 +671,11 @@ img{max-width:100%}
   const D = D0 || JSON.parse(document.getElementById('dash-data').textContent);
   window.__MATRIZ = D;   // registros, jsa, dc3, personas, giros, clavesEmpresa y médico
   const normEmpresaKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  // La respuesta del backend puede entregar clavesEmpresa como arreglo o como
-  // objeto indexado por empresa. Normalizamos ambos formatos para que el perfil
-  // no se interrumpa después de dibujar el encabezado de la empresa.
-  const CLAVES_EMPRESA = (() => {
-    const raw = D && D.clavesEmpresa;
-    if (Array.isArray(raw)) return raw.filter(x => x && typeof x === 'object');
-    if (raw && typeof raw === 'object') {
-      return Object.entries(raw).map(([nombre, value]) => {
-        if (value && typeof value === 'object') return { nombre: value.nombre || value.empresa || nombre, ...value };
-        return { nombre, clave: value == null ? '' : String(value) };
-      });
-    }
-    return [];
-  })();
-  // Compartir la lista con los demás bloques <script> de esta página.
-  // Las constantes declaradas dentro de esta IIFE no son visibles fuera de ella.
-  window.__CLAVES_EMPRESA = CLAVES_EMPRESA;
-
   const claveEmpresaInfo = (nombre) => {
     const k = normEmpresaKey(nombre);
-    if (!k) return null;
-    const xs = CLAVES_EMPRESA.filter(x => normEmpresaKey(x.nombre || x.empresa || x.compania) === k);
-    if (xs.length === 1) return xs[0];
-    return xs.find(x => {
-      const xk = normEmpresaKey(x.nombre || x.empresa || x.compania);
-      return xk && (xk.includes(k) || k.includes(xk));
-    }) || null;
+    const xs = (D.clavesEmpresa || []).filter(x => normEmpresaKey(x.nombre) === k);
+    return xs.length === 1 ? xs[0] : (xs.find(x => normEmpresaKey(x.nombre).includes(k) || k.includes(normEmpresaKey(x.nombre))) || null);
   };
-  window.__claveEmpresaInfo = claveEmpresaInfo;
   const store = Object.assign({}, D);
   let params = {}; const draws = new Map(); const onData = []; let queued = false;
   const dash = {
@@ -785,20 +761,16 @@ dash.calc('por_empresa', {
   fn: (registros) => {
     const m = {};
     const names = {};
-    (Array.isArray(registros) ? registros : []).forEach((r) => {
-      if (!r || typeof r !== 'object') return;
-      const empresa = String(r.empresa || r.compania || r.empresaNombre || 'Empresa sin nombre').trim() || 'Empresa sin nombre';
-      const nombre = String(r.nombre || r.trabajador || r.participante || '').trim();
-      const estado = String(r.estado || r.resultado || 'Pendiente').trim();
-      const o = m[empresa] || (m[empresa] = { empresa, personas: 0, registros: 0, aprobados: 0, no_aprobados: 0, pendientes: 0, pct_aprobado: 0, aprobados_sin_dc3: 0 });
-      (names[empresa] || (names[empresa] = new Set())).add(nombre.toLocaleLowerCase() || ('registro-' + o.registros));
+    registros.forEach((r) => {
+      const o = m[r.empresa] || (m[r.empresa] = { empresa: r.empresa, personas: 0, registros: 0, aprobados: 0, no_aprobados: 0, pendientes: 0, pct_aprobado: 0, aprobados_sin_dc3: 0 });
+      (names[r.empresa] || (names[r.empresa] = new Set())).add(r.nombre.toLowerCase());
       o.registros++;
-      if (estado.toLowerCase() === 'aprobado') { o.aprobados++; if (String(r.dc3 || '').toLowerCase() === 'sin expediente') o.aprobados_sin_dc3++; }
-      else if (estado.toLowerCase() === 'no aprobado' || estado.toLowerCase() === 'no_aprobado') o.no_aprobados++;
+      if (r.estado === 'Aprobado') { o.aprobados++; if (r.dc3 === 'Sin expediente') o.aprobados_sin_dc3++; }
+      else if (r.estado === 'No aprobado') o.no_aprobados++;
       else o.pendientes++;
     });
     return Object.values(m)
-      .map((o) => ({ ...o, personas: names[o.empresa].size, pct_aprobado: o.registros ? Math.round((o.aprobados / o.registros) * 1000) / 10 : 0 }))
+      .map((o) => ({ ...o, personas: names[o.empresa].size, pct_aprobado: Math.round((o.aprobados / o.registros) * 1000) / 10 }))
       .sort((a, b) => b.registros - a.registros || a.empresa.localeCompare(b.empresa));
   },
 });
@@ -934,8 +906,8 @@ dash.draw('matriz', (tb) => {
   sortRows(rows.filter((r) => !q || r.empresa.toLowerCase().includes(q))).forEach((r) => {
     const tr = document.createElement('tr'); tr.dataset.key = r.empresa;
     if (sel === r.empresa) tr.className = 'sel';
-    const keyInfo = window.__claveEmpresaInfo(r.empresa);
-    const cells = [r.empresa, keyInfo && keyInfo.clave ? keyInfo.clave + (keyInfo.vigencia ? ' · ' + keyInfo.vigencia : '') : ((D.clavesEmpresa || []).length ? 'Pendiente de generar' : 'Sin permiso para consultar'), fmtN(r.registros), fmtN(r.aprobados), fmtN(r.no_aprobados), fmtN(r.pendientes), r.pct_aprobado.toFixed(1) + '%', fmtN(r.aprobados_sin_dc3)];
+    const keyInfo = claveEmpresaInfo(r.empresa);
+    const cells = [r.empresa, keyInfo && keyInfo.clave ? keyInfo.clave + (keyInfo.vigencia ? ' · ' + keyInfo.vigencia : '') : (D.clavesEmpresa && D.clavesEmpresa.length ? 'Sin clave' : 'No disponible'), fmtN(r.registros), fmtN(r.aprobados), fmtN(r.no_aprobados), fmtN(r.pendientes), r.pct_aprobado.toFixed(1) + '%', fmtN(r.aprobados_sin_dc3)];
     cells.forEach((t, i) => {
       const td = document.createElement('td'); td.textContent = t;
       if (i > 0) td.className = 'num';
@@ -1020,12 +992,7 @@ const GIROS = [
 ];
 const GIRO_BY = {}; GIROS.forEach((g) => g.e.forEach((n) => { GIRO_BY[n] = g.k; }));
 let GIRO_OVR = Object.assign({}, (window.__MATRIZ && window.__MATRIZ.giros) || {});
-const giroOf = (name) => {
-  const raw = (GIRO_OVR && GIRO_OVR[name]) || (GIRO_BY && GIRO_BY[name]) || 'pendiente';
-  // La base histórica puede contener claves de giro de catálogos anteriores.
-  // Solo se aceptan claves existentes; cualquier valor obsoleto se muestra como pendiente.
-  return Array.isArray(GIROS) && GIROS.some((g) => g && g.k === raw) ? raw : 'pendiente';
-};
+const giroOf = (name) => GIRO_OVR[name] || GIRO_BY[name] || 'pendiente';
 const giroSave = () => { if (SYS && SYS.guardarGiros) SYS.guardarGiros(GIRO_OVR); };
 const giroRedraw = () => ['home-grid', 'home-count', 'emp-view'].forEach((n) => dash.draw(n));
 const giroClose = () => { const o = document.getElementById('giro-pick'); if (o) o.remove(); document.removeEventListener('keydown', giroEsc, true); };
@@ -1047,7 +1014,7 @@ const giroPick = (name, anchor) => {
   setTimeout(() => { document.addEventListener('click', function f(e) { if (!m.contains(e.target)) { giroClose(); document.removeEventListener('click', f); } }); }, 0);
   document.addEventListener('keydown', giroEsc, true); const f1 = m.querySelector('.on') || m.querySelector('button'); if (f1) f1.focus();
 };
-const giroDef = (k) => GIROS.find((g) => g && g.k === k) || GIROS.find((g) => g && g.k === 'pendiente') || { k: 'pendiente', t: 'Giro por confirmar', ic: '<circle cx="12" cy="12" r="8"/>' };
+const giroDef = (k) => GIROS.find((g) => g.k === k);
 const giroSvg = (k, px) => '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + giroDef(k).ic + '</svg>';
 let GIRO_F = '';
 const giroChip = (name) => { const k = giroOf(name), c = el_('span', 'giro-chip' + (k === 'pendiente' ? ' off' : '')); c.innerHTML = giroSvg(k, 11); c.appendChild(document.createTextNode(giroDef(k).t)); return c; };
@@ -1135,163 +1102,42 @@ const aviso = (cls, icon, row, field, txt) => {
 dash.draw('home-grid', (el) => {
   const rows = ok('por_empresa');
   el.replaceChildren();
-  if (!Array.isArray(rows)) { el.textContent = 'No fue posible cargar la matriz de empresas.'; return; }
-
-  // La vista de empresas debe seguir funcionando aunque un registro histórico
-  // tenga campos vacíos, claves antiguas o datos incompletos.
-  const safeText = (v, fallback = '') => {
-    if (v === null || v === undefined) return fallback;
-    const t = String(v).trim();
-    return t || fallback;
-  };
-  const safeNum = (v) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : 0;
-  };
-  const safeEmpresa = (r) => safeText(r && (r.empresa || r.compania || r.empresaNombre), 'Empresa sin nombre');
-  const safeStat = (r, field, label, cls) => {
-    const d = el_('div', 'tpf-stat' + (safeNum(r[field]) > 0 ? ' ' + cls : ''));
-    const b = el_('b', null, fmtN(safeNum(r[field])));
-    try { mark(b, 'por_empresa', field, wEmp(r.empresa)); } catch (_) {}
-    d.append(b, el_('span', null, label));
-    return d;
-  };
-  const safeValue = (r, field) => {
-    const b = el_('b', null, fmtN(safeNum(r[field])));
-    try { mark(b, 'por_empresa', field, wEmp(r.empresa)); } catch (_) {}
-    return b;
-  };
-
-  const q = safeText(document.getElementById('q-home') && document.getElementById('q-home').value).toLocaleLowerCase();
-  const sk = safeText(document.getElementById('s-home') && document.getElementById('s-home').value, 'registros');
-  const list = rows.filter((r) => {
-    const name = safeEmpresa(r);
-    return (!q || name.toLocaleLowerCase().includes(q)) && (!GIRO_F || giroOf(name) === GIRO_F);
-  });
-  const risk = (r) => safeNum(r.no_aprobados) + safeNum(r.pendientes) + safeNum(r.aprobados_sin_dc3);
-  if (sk === 'nombre') list.sort((a, b) => safeEmpresa(a).localeCompare(safeEmpresa(b)));
-  else if (sk === 'riesgo') list.sort((a, b) => risk(b) - risk(a) || safeNum(b.registros) - safeNum(a.registros));
-  else list.sort((a, b) => safeNum(b.registros) - safeNum(a.registros) || safeEmpresa(a).localeCompare(safeEmpresa(b)));
-
-  if (!list.length) {
-    el.style.display = 'block';
-    el.appendChild(el_('p', 'empty-box', 'Ninguna empresa coincide con la búsqueda.'));
-    return;
-  }
+  if (!rows) { el.textContent = '—'; return; }
+  const list = filteredHome(rows);
+  if (!list.length) { el.style.display = 'block'; el.appendChild(el_('p', 'empty-box', 'Ninguna empresa coincide con la búsqueda.')); return; }
   el.style.display = '';
-
   list.forEach((r) => {
-    const name = safeEmpresa(r);
-    const personas = safeNum(r.personas), registros = safeNum(r.registros);
-    const aprobados = safeNum(r.aprobados), pendientes = safeNum(r.pendientes);
-    const noAprobados = safeNum(r.no_aprobados), sinDc3 = safeNum(r.aprobados_sin_dc3);
-    const pct = safeNum(r.pct_aprobado);
-    const c = el_('article', 'tpf-card click');
-    c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Abrir ' + name);
-
-    const open = () => goView({ ver: name, vista: null, pq: null, pe: null });
-    const hd = el_('div', 'tpf-head');
-    const id = el_('div', 'tpf-id');
+    const open = () => goView({ ver: r.empresa, vista: null, pq: null, pe: null });
+    const c = el_('article', 'tpf-card click'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Abrir ' + r.empresa);
+    const hd = el_('div', 'tpf-head'); const id = el_('div', 'tpf-id');
     const sub = el_('span');
-    sub.append(safeValue({ ...r, personas }, 'personas'));
-    sub.append(document.createTextNode(personas === 1 ? ' persona · ' : ' personas · '));
-    sub.append(safeValue({ ...r, registros }, 'registros'));
-    sub.append(document.createTextNode(registros === 1 ? ' registro' : ' registros'));
-
+    sub.append(val(r, 'personas'), document.createTextNode(r.personas === 1 ? ' persona · ' : ' personas · '), val(r, 'registros'), document.createTextNode(r.registros === 1 ? ' registro' : ' registros'));
     const chips = el_('div', 'tpf-chips');
-    chips.appendChild(noAprobados
-      ? el_('span', 'load-chip crit', 'Con no aprobados')
-      : (pendientes || sinDc3)
-        ? el_('span', 'load-chip warn', 'Con pendientes')
-        : el_('span', 'load-chip ok', 'Al día'));
-    id.append(el_('b', null, name), sub, chips);
-
-    // El avatar y el indicador de giro son complementarios: si fallan,
-    // no deben impedir que se muestre la tarjeta de la empresa.
-    try { hd.appendChild(empAvatarG(name)); }
-    catch (avatarError) {
-      console.warn('Matriz: avatar no disponible para', name, avatarError);
-      hd.appendChild(avatar(name, '', ''));
-    }
-    hd.appendChild(id);
-    c.appendChild(hd);
-
-    let keyInfo = null;
-    try {
-      if (typeof window.__claveEmpresaInfo === 'function') keyInfo = window.__claveEmpresaInfo(name);
-    } catch (keyError) {
-      console.warn('Matriz: no se pudo consultar la clave de', name, keyError);
-    }
-    const keyLine = el_('div', 'tpf-row');
-    const puedeVerClaves = Array.isArray(window.__CLAVES_EMPRESA) && window.__CLAVES_EMPRESA.length > 0;
-    const keyText = keyInfo && keyInfo.clave
-      ? safeText(keyInfo.clave) + (keyInfo.vigencia ? ' · Vigente hasta ' + safeText(keyInfo.vigencia) : '')
-      : (keyInfo && keyInfo.activo === false ? 'Empresa inactiva' : (puedeVerClaves ? 'Pendiente de generar' : 'Sin información de clave'));
-    keyLine.append(el_('span', null, 'Clave de capacitación'), el_('b', null, keyText));
-    c.appendChild(keyLine);
-
-    const row = el_('div', 'tpf-row');
-    row.appendChild(el_('span', null, 'Aprobación'));
-    const pb = el_('b');
-    const pctSpan = el_('span', null, pct.toFixed(1));
-    try { mark(pctSpan, 'por_empresa', 'pct_aprobado', wEmp(name)); } catch (_) {}
-    pb.append(pctSpan, document.createTextNode('%'));
-    row.appendChild(pb);
-    c.appendChild(row);
-
+    chips.appendChild(r.no_aprobados ? el_('span', 'load-chip crit', 'Con no aprobados') : (r.pendientes || r.aprobados_sin_dc3) ? el_('span', 'load-chip warn', 'Con pendientes') : el_('span', 'load-chip ok', 'Al día'));
+    id.append(el_('b', null, r.empresa), sub, chips); hd.append(empAvatarG(r.empresa), id); c.appendChild(hd);
+    const keyInfo = claveEmpresaInfo(r.empresa);
+    if (keyInfo && keyInfo.clave) { const keyLine = el_('div', 'tpf-row'); keyLine.append(el_('span', null, 'Clave de capacitación'), el_('b', null, keyInfo.clave + (keyInfo.vigencia ? ' · ' + keyInfo.vigencia : ''))); c.appendChild(keyLine); }
+    const row = el_('div', 'tpf-row'); row.appendChild(el_('span', null, 'Aprobación'));
+    const pb = el_('b'); pb.append(mark(el_('span', null, r.pct_aprobado.toFixed(1)), 'por_empresa', 'pct_aprobado', wEmp(r.empresa)), document.createTextNode('%')); row.appendChild(pb); c.appendChild(row);
     const bar = el_('div', 'tpf-bar');
-    [['aprobados', aprobados, 'ok'], ['pendientes', pendientes, 'warn'], ['no_aprobados', noAprobados, 'crit']].forEach(([field, value, cls]) => {
-      if (!value || !registros) return;
-      const i = el_('i', cls);
-      i.style.width = Math.max(0, Math.min(100, value / registros * 100)) + '%';
-      bar.appendChild(i);
+    [['aprobados', 'ok'], ['pendientes', 'warn'], ['no_aprobados', 'crit']].forEach(([f, k]) => {
+      if (!r[f]) return; const i = el_('i', k); i.style.width = (r[f] / r.registros * 100) + '%'; bar.appendChild(i);
     });
     c.appendChild(bar);
-
     const st = el_('div', 'tpf-stats');
-    st.append(
-      safeStat({ ...r, aprobados }, 'aprobados', 'aprobados', 'ok'),
-      safeStat({ ...r, pendientes }, 'pendientes', 'pendientes', 'warn'),
-      safeStat({ ...r, no_aprobados: noAprobados }, 'no_aprobados', 'no aprobados', 'crit'),
-      safeStat({ ...r, aprobados_sin_dc3: sinDc3 }, 'aprobados_sin_dc3', 'sin DC-3', 'warn')
-    );
+    st.append(statTile(r, 'aprobados', 'aprobados', 'ok'), statTile(r, 'pendientes', 'pendientes', 'warn'), statTile(r, 'no_aprobados', 'no aprobados', 'crit'), statTile(r, 'aprobados_sin_dc3', 'sin DC-3', 'warn'));
     c.appendChild(st);
-
-    let examCount = 0;
-    try { examCount = Array.isArray(examPeople(name)) ? examPeople(name).length : 0; } catch (_) {}
-    if (examCount) {
-      c.classList.add('has-exam');
-      c.appendChild(examBadge('Examen de seguridad industrial: ' + examCount + (examCount === 1 ? ' persona de esta empresa lo hizo' : ' personas de esta empresa lo hicieron')));
-      const er = el_('div', 'tpf-row');
-      er.append(el_('span', null, 'Examen de seguridad'), el_('b', null, examCount + (examCount === 1 ? ' persona' : ' personas')));
-      c.appendChild(er);
-    }
-
-    const addNotice = (cls, icon, field, value, message) => {
-      if (!value) return;
-      const d = el_('div', 'tpf-aviso ' + cls);
-      d.insertAdjacentHTML('afterbegin', icon);
-      const span = el_('span');
-      span.append(safeValue({ ...r, [field]: value }, field), document.createTextNode(' ' + message));
-      d.appendChild(span);
-      c.appendChild(d);
-    };
-    addNotice('crit', IC_WARN, 'no_aprobados', noAprobados, noAprobados === 1 ? 'no aprobado: requiere acción' : 'no aprobados: requieren acción');
-    addNotice('warn', IC_CLOCK, 'aprobados_sin_dc3', sinDc3, sinDc3 === 1 ? 'aprobado sin expediente DC-3' : 'aprobados sin expediente DC-3');
-
-    const ac = el_('div', 'tpf-actions');
-    const b = el_('button', 'btn btn-ghost btn-sm', 'Ver perfil →');
-    b.type = 'button';
-    b.addEventListener('click', (e) => { e.stopPropagation(); open(); });
-    ac.appendChild(b);
-    c.appendChild(ac);
+    const exn = examPeople(r.empresa);
+    if (exn.length) { c.classList.add('has-exam'); c.appendChild(examBadge('Examen de seguridad industrial: ' + exn.length + (exn.length === 1 ? ' persona de esta empresa lo hizo' : ' personas de esta empresa lo hicieron'))); const er = el_('div', 'tpf-row'); er.appendChild(el_('span', null, 'Examen de seguridad')); er.appendChild(el_('b', null, exn.length + (exn.length === 1 ? ' persona' : ' personas'))); c.appendChild(er); }
+    if (r.no_aprobados) c.appendChild(aviso('crit', IC_WARN, r, 'no_aprobados', r.no_aprobados === 1 ? 'no aprobado: requiere acción' : 'no aprobados: requieren acción'));
+    if (r.aprobados_sin_dc3) c.appendChild(aviso('warn', IC_CLOCK, r, 'aprobados_sin_dc3', r.aprobados_sin_dc3 === 1 ? 'aprobado sin expediente DC-3' : 'aprobados sin expediente DC-3'));
+    const ac = el_('div', 'tpf-actions'); const b = el_('button', 'btn btn-ghost btn-sm', 'Ver perfil →'); b.type = 'button'; ac.appendChild(b); c.appendChild(ac);
     c.addEventListener('click', open);
-    c.addEventListener('keydown', (e) => {
-      if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); }
-    });
+    c.addEventListener('keydown', (e) => { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
     el.appendChild(c);
   });
 });
+
 
 const FIELDS = [['N° de registro', 'n'], ['Fecha de curso', 'fecha'], ['Tipo', 'tipo'], ['Resultado', 'estado'], ['Expediente DC-3', 'dc3'], ['Ruta del expediente', 'ruta'], ['IMSS vigente', 'imss_nota'], ['Estatus IMSS', 'imss_estado'], ['Observaciones', 'obs']];
 
@@ -1328,24 +1174,8 @@ const acc = (title, sub, chip, body) => {
 };
 const EXAM_SVG = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 3 30 27.5H2L16 3Z" fill="#e53935" stroke="#e53935" stroke-width="3" stroke-linejoin="round"/><path d="M9 22c0-4.6 3.1-7.8 7-7.8s7 3.2 7 7.8Z" fill="#fff"/><path d="M13.2 15.2v6.6M18.8 15.2v6.6" stroke="#e53935" stroke-width="1.3"/><rect x="7" y="21.6" width="18" height="2.4" rx="1.2" fill="#fff"/></svg>';
 const examBadge = (txt, mini) => { const s = el_('span', mini ? 'exam-badge mini' : 'exam-badge'); s.innerHTML = EXAM_SVG; s.dataset.tip = txt; s.tabIndex = 0; s.setAttribute('role', 'img'); s.setAttribute('aria-label', txt); return s; };
-const examNames = (R) => {
-  const m = new Map();
-  (Array.isArray(R) ? R : []).forEach((r) => {
-    const nombre = String((r && (r.nombre || r.trabajador || r.persona)) || '').trim();
-    if (r && r.tipo === 'Examen' && nombre) m.set(nombre.toLocaleLowerCase(), nombre);
-  });
-  return m;
-};
-const examPeople = (empresa) => {
-  const R = ok('registros') || [], m = new Map(), empKey = String(empresa || '').trim().toLocaleLowerCase();
-  (Array.isArray(R) ? R : []).forEach((r) => {
-    if (!r || r.tipo !== 'Examen') return;
-    const nombre = String(r.nombre || r.trabajador || r.persona || '').trim();
-    const empresaR = String(r.empresa || r.compania || r.empresaNombre || '').trim().toLocaleLowerCase();
-    if (nombre && empresaR === empKey) m.set(nombre.toLocaleLowerCase(), nombre);
-  });
-  return [...m.values()].sort((a, b) => a.localeCompare(b));
-};
+const examNames = (R) => { const m = new Map(); R.forEach((r) => { if (r.tipo === 'Examen') m.set(r.nombre.toLowerCase(), r.nombre); }); return m; };
+const examPeople = (empresa) => { const R = ok('registros') || []; const m = new Map(); R.forEach((r) => { if (r.empresa === empresa && r.tipo === 'Examen') m.set(r.nombre.toLowerCase(), r.nombre); }); return [...m.values()].sort((a, b) => a.localeCompare(b)); };
 const EXAM_TXT = 'Hizo examen de seguridad industrial';
 const recLabel = (r) => 'Registro ' + r.n + (r.fecha ? ' · ' + r.fecha : '');
 const noteList = (items, empty) => {
@@ -1368,11 +1198,11 @@ dash.draw('emp-view', (el) => {
   const rt = el_('div', 'role-text');
   rt.append(el_('span', 'role-sub', 'Contratista'), el_('span', 'role-name', name));
   head.append(empAvatarG(name, 'lg'), rt); el.appendChild(head);
-  const keyInfo = window.__claveEmpresaInfo(name);
+  const keyInfo = claveEmpresaInfo(name);
   const keyCard = el_('section', 'sec-box');
   keyCard.style.marginTop = '12px'; keyCard.style.padding = '12px 14px';
   const keyTitle = el_('b', null, 'Clave de capacitación');
-  const keyValue = el_('div', 'role-sub', keyInfo && keyInfo.clave ? keyInfo.clave : ((Array.isArray(window.__CLAVES_EMPRESA) && window.__CLAVES_EMPRESA.length) ? 'Sin clave registrada en Empresas' : 'No disponible para este perfil'));
+  const keyValue = el_('div', 'role-sub', keyInfo && keyInfo.clave ? keyInfo.clave : (D.clavesEmpresa && D.clavesEmpresa.length ? 'Sin clave registrada en Empresas' : 'No disponible para este perfil'));
   keyValue.style.fontFamily = 'monospace'; keyValue.style.fontSize = '1.05rem'; keyValue.style.fontWeight = '800'; keyValue.style.marginTop = '5px';
   keyCard.append(keyTitle, keyValue);
   if (keyInfo && keyInfo.vigencia) keyCard.appendChild(el_('p', 'cm-foot', 'Vigencia: ' + keyInfo.vigencia + (keyInfo.activo ? '' : ' · Empresa inactiva')));
@@ -1394,13 +1224,13 @@ dash.draw('emp-view', (el) => {
 
   const q = (dash.params().pq || '').toLowerCase(), pe = dash.params().pe;
   const people = new Map();
-  regs.filter((r) => r && r.empresa === name && String(r.nombre || r.trabajador || r.persona || '').trim()).forEach((r) => { const nombre = String(r.nombre || r.trabajador || r.persona).trim(); const k = nombre.toLocaleLowerCase(); if (!r.nombre) r = { ...r, nombre }; if (!people.has(k)) people.set(k, []); people.get(k).push(r); });
+  regs.filter((r) => r.empresa === name).forEach((r) => { const k = r.nombre.toLowerCase(); if (!people.has(k)) people.set(k, []); people.get(k).push(r); });
   const grid = el_('div', 'tpf-grid wide');
   [...people.values()].sort((a, b) => a[0].nombre.localeCompare(b[0].nombre)).forEach((recs) => {
     recs.sort((a, b) => a.n - b.n);
     const last = recs[recs.length - 1];
     if (pe && last.estado !== pe) return;
-    if (q && !recs.some((r) => String(r.nombre || '').toLowerCase().includes(q) || String(r.obs || '').toLowerCase().includes(q))) return;
+    if (q && !recs.some((r) => r.nombre.toLowerCase().includes(q) || r.obs.toLowerCase().includes(q))) return;
     const card = el_('article', 'tpf-card');
     if (recs.some((r) => r.tipo === 'Examen')) { card.classList.add('has-exam'); card.appendChild(examBadge(EXAM_TXT)); }
     const ph = el_('div', 'tpf-head'); ph.appendChild(avatar(last.nombre, last.foto));
