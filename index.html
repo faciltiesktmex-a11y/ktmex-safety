@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.9';
+window.FRONT_VERSION = '0.15.10';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -209,14 +209,14 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 #kpi-body canvas[data-chart-kind="pie"],#kpi-body canvas[data-chart-kind="doughnut"] { transition:transform .25s ease,filter .25s ease; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
-<script src="xlsx-fill.js?v=0.15.9" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.9" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.9" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.9" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.9" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.9" charset="utf-8"></script>
-<script src="board.js?v=0.15.9" charset="utf-8"></script>
+<script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="xlsx-fill.js?v=0.15.10" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.10" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.10" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.10" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.10" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.10" charset="utf-8"></script>
+<script src="board.js?v=0.15.10" charset="utf-8"></script>
 </head>
 <body>
 
@@ -1555,22 +1555,35 @@ function alternarPastel3D(){
   });
   toast(host.classList.contains('pastel-3d')?L('Perspectiva 3D visual activada para gráficos de pastel.','3D perspective view enabled for pie charts.'):L('Vista 2D restaurada.','2D view restored.'));
 }
+async function cargarGeneradorPPTX(){
+  const obtener=()=>window.PptxGenJS||window.pptxgen||window.pptxgenjs||null;
+  if(obtener()) return obtener();
+  const urls=[
+    'https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+    'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+    'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'
+  ];
+  for(const url of urls){
+    try{await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.async=true;s.onload=resolve;s.onerror=()=>reject(new Error('No fue posible cargar '+url));document.head.appendChild(s);});
+      const ctor=obtener();if(ctor)return ctor;
+    }catch(e){console.warn('PPTX CDN no disponible:',url,e);}
+  }
+  throw new Error('No se pudo cargar PptxGenJS desde los servidores disponibles. Verifica que la red permita cdn.jsdelivr.net o unpkg.com.');
+}
 async function exportarDashboardPPTX(){
-  if(!window.pptxgen){toast(L('No se cargó el generador PowerPoint. Revisa la conexión.','PowerPoint generator did not load. Check connection.'),'err');return;}
-  const btn=document.getElementById('btn-pptx-dashboard'); if(btn){btn.disabled=true;btn.textContent=L('Generando…','Generating…');}
+  const btn=document.getElementById('btn-pptx-dashboard');if(btn){btn.disabled=true;btn.textContent=L('Preparando…','Preparing…');}
   try{
-    const pptx=new pptxgen(); pptx.layout='LAYOUT_WIDE'; pptx.author='KTMEX Safety'; pptx.subject='Indicadores de Seguridad'; pptx.title='KTMEX Safety · Dashboard'; pptx.company='KTMEX';
+    const PptxCtor=await cargarGeneradorPPTX();
+    const pptx=new PptxCtor();pptx.layout='LAYOUT_WIDE';pptx.author='KTMEX Safety';pptx.subject='Indicadores de Seguridad';pptx.title='KTMEX Safety · Dashboard';pptx.company='KTMEX';
     const addHeader=(slide,title)=>{slide.background={color:'F4F7FB'};slide.addText(title,{x:.45,y:.22,w:12.3,h:.42,fontFace:'Aptos Display',fontSize:22,bold:true,color:'14213D'});slide.addText('KTMEX Safety · '+new Date().toLocaleDateString('es-MX'),{x:.48,y:.72,w:12,h:.2,fontSize:9,color:'64748B'});};
-    const kpis=[...document.querySelectorAll('#kpi-body .kpi')].slice(0,12);
-    let s=pptx.addSlide();addHeader(s,'Indicadores de Seguridad · '+(typeof KP_ANIO!=='undefined'?KP_ANIO:'')); 
-    let x=.5,y=1.2; kpis.forEach((el,i)=>{const v=el.querySelector('.v')?.innerText||'',l=el.querySelector('.l')?.innerText||'';const col=i%4,row=Math.floor(i/4);s.addShape(pptx.ShapeType.roundRect,{x:.5+col*3.1,y:1.1+row*1.0,w:2.85,h:.78,rectRadius:.08,line:{color:'D8E0EA'},fill:{color:'FFFFFF'}});s.addText(v,{x:.65+col*3.1,y:1.2+row*1.0,w:2.5,h:.25,fontSize:20,bold:true,color:'1D3557'});s.addText(l,{x:.65+col*3.1,y:1.52+row*1.0,w:2.5,h:.2,fontSize:9,color:'64748B'});});
-    const canvases=[...document.querySelectorAll('#kpi-body canvas')].filter(c=>c.width>80&&c.height>80);
-    canvases.forEach((c,i)=>{const slide=pptx.addSlide();addHeader(slide,c.closest('.card')?.querySelector('h3')?.innerText||('Gráfica '+(i+1)));slide.addImage({data:c.toDataURL('image/png',1),x:.65,y:1.15,w:12.0,h:5.8,sizingCrop:true});});
-    if(!canvases.length){s.addText('No se encontraron gráficas visibles en esta pestaña.',{x:.7,y:2.2,w:11,h:.5,fontSize:18,color:'64748B'});}
-    await pptx.writeFile({fileName:'KTMEX_Safety_Dashboard_'+new Date().toISOString().slice(0,10)+'.pptx'});
-    toast(L('Presentación PowerPoint generada.','PowerPoint presentation generated.'));
+    const kpis=[...document.querySelectorAll('#kpi-body .kpi')].slice(0,12);let s=pptx.addSlide();addHeader(s,'Indicadores de Seguridad · '+(typeof KP_ANIO!=='undefined'?KP_ANIO:''));
+    kpis.forEach((el,i)=>{const v=el.querySelector('.v')?.innerText||'',l=el.querySelector('.l')?.innerText||'',col=i%4,row=Math.floor(i/4);s.addShape(pptx.ShapeType.roundRect,{x:.5+col*3.1,y:1.1+row*1.0,w:2.85,h:.78,rectRadius:.08,line:{color:'D8E0EA'},fill:{color:'FFFFFF'}});s.addText(v,{x:.65+col*3.1,y:1.2+row*1.0,w:2.5,h:.25,fontSize:20,bold:true,color:'1D3557'});s.addText(l,{x:.65+col*3.1,y:1.52+row*1.0,w:2.5,h:.2,fontSize:9,color:'64748B'});});
+    const canvases=[...document.querySelectorAll('#kpi-body canvas')].filter(c=>c.width>80&&c.height>80&&c.closest('.chart-card')?.style.display!=='none');
+    canvases.forEach((c,i)=>{const slide=pptx.addSlide();addHeader(slide,c.closest('.card')?.querySelector('h3')?.innerText||('Gráfica '+(i+1)));slide.addImage({data:c.toDataURL('image/png',1),x:.65,y:1.15,w:12,h:5.8,sizingCrop:true});});
+    if(!canvases.length)s.addText('No se encontraron gráficas visibles en esta pestaña.',{x:.7,y:2.2,w:11,h:.5,fontSize:18,color:'64748B'});
+    await pptx.writeFile({fileName:'KTMEX_Safety_Dashboard_'+new Date().toISOString().slice(0,10)+'.pptx'});toast(L('Presentación PowerPoint generada.','PowerPoint presentation generated.'));
   }catch(e){console.error(e);toast((e&&e.message)||L('No se pudo generar PowerPoint.','Could not generate PowerPoint.'),'err');}
-  finally{if(btn){btn.disabled=false;btn.innerHTML='<i class="fas fa-file-powerpoint"></i> PowerPoint';}}
+  finally{if(btn){btn.disabled=false;btn.innerHTML='<i class="fas fa-file-powerpoint" style="margin-right:6px"></i>PowerPoint';}}
 }
 
 const biF = (id, v, label, tarea) => `<div class="grid-2">${fld(label+' · '+L('español','Spanish'), (tarea?ta:inp)(id+'-es', (v&&v.es)||'', tarea?'rows="2"':''))}${fld(label+' · '+L('inglés','English'), (tarea?ta:inp)(id+'-en', (v&&v.en)||'', (tarea?'rows="2" ':'')+'placeholder="'+esc(L('Se traduce automáticamente','Translated automatically'))+'"'))}</div>`;
@@ -1806,7 +1819,7 @@ const puedeKG = () => !!(KP && KP.puedeEditarGraficas) && !!window.KCS;
 function tarjetaKG(id, extra){
   const st = window.KCS ? KCS.estilo(KPG.kpi[id], {type:KG_DEF[id].type, height:280}) : {height:280, titulo:''};
   const oculto = Array.isArray(KPG.ocultos) && KPG.ocultos.includes(id);
-  return `<section class="card chart-card" data-kg="${id}" style="${oculto?'display:none':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3 id="kgt-${id}">${esc(st.titulo || KG_DEF[id].t)}</h3>${puedeKG()?KCS.boton(LANG==='en',`onclick="abrirKG('${id}')"`):''}</div>
+  return `<section class="card chart-card" data-kg="${id}" style="${oculto?'display:none':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3 id="kgt-${id}">${esc(st.titulo || KG_DEF[id].t)}</h3>${puedeKG()?KCS.boton(LANG==='en',`onclick="abrirKG('${id}')"`)+`<button class="btn-g btn-sm" type="button" onclick="abrirDatosMatrizKG('${id}')">${esc(L('Datos','Data'))}</button>`:''}</div>
     <div id="kgc-${id}" style="position:relative;height:${st.height}px"><canvas id="ch-${id}"></canvas></div>${extra||''}</section>`;
 }
 function dibujarKG(id){
@@ -1886,7 +1899,39 @@ async function renderKPI(){
       <div class="toolbar" style="margin-top:10px">${sel('hh-base',[{v:200000,t:L('Base 200,000 horas','Base 200,000 hours')},{v:1000000,t:L('Base 1,000,000 horas','Base 1,000,000 hours')}],base,undefined,'style="width:auto"')}<button class="btn-p btn-sm" type="button" onclick="guardarHoras()">${esc(L('Guardar horas-hombre','Save man-hours'))}</button>
       </div></section>`:''}`;
   if(!CATS.turno){ try{ const pd = await cargarPublicos(); }catch(e){} }
-  const kgSpec = (id, labels, series, extra) => { KG_SPEC[id] = Object.assign({labels, series, en: LANG==='en'}, extra||{}); dibujarKG(id); };
+
+  function abrirDatosMatrizKG(id){
+    const cfg=(KPG.kpi[id]||{}).datos||{};
+    const campos=[
+      ['area','Área'],['categoria','Categoría de riesgo'],['vigente','Nivel de riesgo vigente'],['estadoCtl','Estado de controles'],
+      ['tipo','Tipo (Seguridad/Ambiental)'],['jraCategoria','Categoría JRA'],['responsable','Responsable'],
+      ['peligro','Peligro'],['riesgoEvento','Riesgo / evento peligroso'],['consecuencia','Consecuencia'],
+      ['jsaSeveridad','JSA · Severidad'],['jsaProbabilidad','JSA · Probabilidad'],
+      ['jraSeveridad','JRA · Severidad'],['jraFrecuencia','JRA · Frecuencia'],['jraProbabilidad','JRA · Probabilidad']
+    ];
+    const options=campos.map(([v,t])=>`<option value="${v}" ${cfg.campo===v?'selected':''}>${esc(t)}</option>`).join('');
+    const body=`<p class="help">${esc(L('Esta configuración afecta únicamente esta gráfica. Los valores se calculan desde los registros activos de la matriz de riesgos, sin modificar la fuente.','This configuration affects only this chart. Values are calculated from active risk matrix records without changing source data.'))}</p>
+      <div class="field"><label>${esc(L('Agrupar por','Group by'))}</label><select id="kg-datos-campo" class="inp">${options}</select></div>
+      <div class="field"><label>${esc(L('Filtrar tipo','Filter type'))}</label><select id="kg-datos-tipo" class="inp"><option value="">${esc(L('Todos','All'))}</option><option value="SEGURIDAD" ${cfg.tipo==='SEGURIDAD'?'selected':''}>SEGURIDAD</option><option value="AMBIENTAL" ${cfg.tipo==='AMBIENTAL'?'selected':''}>AMBIENTAL</option></select></div>
+      <div class="field"><label>${esc(L('Cantidad de categorías','Number of categories'))}</label><select id="kg-datos-limite" class="inp"><option value="5" ${String(cfg.limite||10)==='5'?'selected':''}>5</option><option value="10" ${String(cfg.limite||10)==='10'?'selected':''}>10</option><option value="15" ${String(cfg.limite||10)==='15'?'selected':''}>15</option><option value="30" ${String(cfg.limite||10)==='30'?'selected':''}>30</option></select></div>`;
+    modal(1,L('Configurar datos de esta gráfica','Configure this chart data'),body,`<button class="btn-g" onclick="closeModal('m-gen')">${esc(L('Cancelar','Cancel'))}</button><button class="btn-p" onclick="guardarDatosMatrizKG('${id}')">${esc(L('Aplicar','Apply'))}</button>`,'wide');
+  }
+  function construirSpecMatrizKG(id,cfg){
+    const campo=cfg.campo||'vigente',tipo=cfg.tipo||'',limite=Number(cfg.limite)||10;
+    const r=(KP.riesgos||[]).filter(x=>!tipo||String(x.tipo||'').toUpperCase()===tipo);
+    const counts={};r.forEach(x=>{let v=x[campo];if(v===undefined||v===null||String(v).trim()==='')v='SIN DATO';v=String(v).trim();counts[v]=(counts[v]||0)+1;});
+    const pairs=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,limite);
+    return {labels:pairs.map(x=>x[0]),series:[{k:'Riesgos',name:L('Riesgos','Risks'),data:pairs.map(x=>x[1]),color:'#2463EB'}],en:LANG==='en'};
+  }
+  function guardarDatosMatrizKG(id){
+    const campo=val('kg-datos-campo'),tipo=val('kg-datos-tipo'),limite=Number(val('kg-datos-limite'))||10;
+    KPG.kpi[id]=Object.assign({},KPG.kpi[id]||{},{datos:{campo,tipo,limite}});
+    KG_SPEC[id]=construirSpecMatrizKG(id,KPG.kpi[id].datos);
+    guardarKPG();closeModal('m-gen');dibujarKG(id);
+    toast(L('Datos de matriz aplicados a esta gráfica.','Matrix data applied to this chart.'));
+  }
+
+  const kgSpec = (id, labels, series, extra) => { const cfg=(KPG.kpi[id]||{}).datos; KG_SPEC[id] = cfg ? construirSpecMatrizKG(id,cfg) : Object.assign({labels, series, en: LANG==='en'}, extra||{}); dibujarKG(id); };
   kgSpec('stop', STOP_R.filter(x=>x[0]!=='NA').map(x=>x[0].replace(/\d/,'')+' '+x[1].replace('α · ','').slice(0,22)), [{k:'anio', name:KP_ANIO, data:STOP_R.filter(x=>x[0]!=='NA').map(x=>com.filter(e=>e.stopRiesgo===x[0]).length), color:'#0F2A4A'}]);
   const nvs = ['INTOLERABLE','IMPORTANTE','MODERADO','TOLERABLE','SIN EVALUAR'];
   kgSpec('mz', nvs, [{k:'riesgos', name:L('Riesgos','Risks'), data:nvs.map(n=>KP.riesgos.filter(r=>r.vigente===n).length)}], {porCategoria:true, coloresCat:['#DC2626','#F97316','#EAB308','#16A34A','#94A3B8']});
@@ -2519,7 +2564,9 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
-  '0.15.9': [
+  '0.15.10': [
+    L('PowerPoint: carga robusta del generador con compatibilidad para el nombre global PptxGenJS y CDNs alternos.','PowerPoint: robust generator loading with PptxGenJS global-name compatibility and alternate CDNs.'),
+    L('Gráficas: botón Datos para configurar individualmente cada gráfica con dimensiones de la matriz de riesgos y filtros por tipo.','Charts: Data button to configure each chart individually using risk-matrix dimensions and type filters.'),
     L('Dashboard: se agregó configuración para mostrar u ocultar gráficos y exportación a PowerPoint.','Dashboard: added chart visibility settings and PowerPoint export.'),
     L('Alertas: el indicador ahora separa alertas abiertas/en seguimiento y cerradas.','Alerts: the indicator now separates open/follow-up and closed alerts.'),
     L('Proveedores: nuevo formato SGS-FO-05 con registro independiente y salida para impresión/PDF.','Suppliers: new SGS-FO-05 form with separate records and print/PDF output.')
