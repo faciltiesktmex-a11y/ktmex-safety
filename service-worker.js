@@ -11,8 +11,8 @@
    Cada versión nueva de index.html debe subir el número de CACHE.
    ============================================================ */
 const PREFIJO = 'ktmex-safety-';
-const CACHE = PREFIJO + 'v23-0.15.10-20261207';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './xlsx-fill.js', './fo015-map.js', './formatos.js', './layout-zonas.js', './tablero.js', './matriz.html', './ejercicios.js', './board.js', './layout.png', './cuerpo.jpg',
+const CACHE = PREFIJO + 'v24-0.15.11-20261207';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './xlsx-fill.js', './fo015-map.js', './formatos.js', './layout-zonas.js', './tablero.js', './matriz.html', './ejercicios.js', './board.js', './reporte-mensual.js', './reporte-fondo.jpg', './reporte-ktmex.png', './reporte-ktmex-grande.png', './reporte-safety.png', './layout.png', './cuerpo.jpg',
   './forms/F-SGA-8.1-7.xlsx', './forms/FO-015.xlsx', './forms/FO-014.xlsx', './forms/FO-005.xlsx'];
 
 self.addEventListener('install', event => {
