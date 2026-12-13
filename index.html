@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.11';
+window.FRONT_VERSION = '0.15.12';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -203,10 +203,6 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 .pf .fotos{display:flex;gap:6px;flex-wrap:wrap}.pf .fotos img{max-width:48%;max-height:260px;object-fit:contain;border:1px solid #000}
 .pf .nvp{font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
-/* Vista de perspectiva para gráficas de pastel: efecto visual 3D, sin alterar los datos. */
-#kpi-body.pastel-3d canvas[data-chart-kind="pie"],
-#kpi-body.pastel-3d canvas[data-chart-kind="doughnut"] { transform: perspective(900px) rotateX(48deg) scaleY(.88); transform-origin:center center; filter:drop-shadow(0 12px 5px rgba(15,23,42,.18)); }
-#kpi-body canvas[data-chart-kind="pie"],#kpi-body canvas[data-chart-kind="doughnut"] { transition:transform .25s ease,filter .25s ease; }
 .tbl-kp th{background:#F1F5F9;text-align:left;padding:8px 10px;font-size:.74rem;position:sticky;top:0}.tbl-kp td{padding:8px 10px;border-bottom:1px solid #F1F5F9;font-size:.8rem;vertical-align:top}
 #kp-plano-svg path.kp-con:hover{fill:#1D4ED8;stroke:#1D4ED8}
 .kp-tip{position:absolute;z-index:5;pointer-events:none;background:rgba(11,23,48,.96);color:#E2E8F0;border-radius:10px;padding:10px 12px;font-size:.78rem;line-height:1.45;max-width:300px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -214,14 +210,14 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
-<script src="xlsx-fill.js?v=0.15.11" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.11" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.11" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.11" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.11" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.11" charset="utf-8"></script>
-<script src="board.js?v=0.15.11" charset="utf-8"></script>
-<script src="reporte-mensual.js?v=0.15.11" charset="utf-8"></script>
+<script src="xlsx-fill.js?v=0.15.12" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.12" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.12" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.12" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.12" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.12" charset="utf-8"></script>
+<script src="board.js?v=0.15.12" charset="utf-8"></script>
+<script src="reporte-mensual.js?v=0.15.12" charset="utf-8"></script>
 </head>
 <body>
 
@@ -237,6 +233,7 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
   <button class="sb-btn" id="nav-analisis" type="button" onclick="showView('analisis')"><i class="fas fa-clipboard-check"></i>JSA y JRA</button>
   <button class="sb-btn" id="nav-eventos" type="button" onclick="showView('eventos')"><i class="fas fa-bullhorn"></i>Comunicados y alertas</button>
   <div class="sb-section">Control</div>
+  <button class="sb-btn" id="nav-personal" type="button" onclick="showView('personal')" style="display:none"><i class="fas fa-user-shield"></i>Personal e incidentes</button>
   <button class="sb-btn" id="nav-kpi" type="button" onclick="showView('kpi')"><i class="fas fa-chart-column"></i>Indicadores</button>
   <div class="sb-section" id="sec-contr">Contratistas</div>
   <button class="sb-btn" id="nav-mcontr" type="button" onclick="showView('mcontr')"><i class="fas fa-address-book"></i>Matriz de contratistas</button>
@@ -336,6 +333,7 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 <div id="view-editor" class="view"><div class="page fade" id="editor-body"></div></div>
 <div id="view-eventos" class="view"><div class="page fade" id="eventos-body"></div></div>
 <div id="view-kpi" class="view"><div class="page fade" id="kpi-body"></div></div>
+<div id="view-personal" class="view"><div class="page fade" id="personal-body"></div></div>
 <div id="view-mcontr" class="view"><div class="page fade" id="mcontr-body" style="max-width:1400px"></div></div>
 <div id="view-contratistas" class="view"><div class="page fade" id="contratistas-body"></div></div>
 <div id="view-cursos" class="view"><div class="page fade" id="cursos-body"></div></div>
@@ -577,6 +575,7 @@ function roleCanView(v){
   if(v==='contratistas') return esCap() || esSafety() || perm('verTodo');
   if(v==='cursos') return esCap() || esSafety() || perm('verTodo') || puedeAdministrar() || (SESSION && SESSION.user && SESSION.user.rol==='admin');
   if(v==='mcontr') return veMatrizContr();
+  if(v==='personal') return puedePersonal();
   return ['home','matriz','analisis','eventos','kpi','editor'].includes(v);
 }
 
@@ -587,6 +586,7 @@ function configureRoleUI(){
   $('nav-contratistas').style.display = (esCap()||esSafety()||perm('verTodo')) ? '' : 'none';
   $('nav-cursos').style.display = (esCap()||esSafety()||perm('verTodo')||puedeAdministrar()||(SESSION&&SESSION.user&&SESSION.user.rol==='admin')) ? '' : 'none';
   $('nav-mcontr').style.display = veMatrizContr() ? '' : 'none';
+  $('nav-personal').style.display = puedePersonal() ? '' : 'none';
   $('sec-contr').style.display = (esCap()||esSafety()||perm('verTodo')||veMatrizContr()) ? '' : 'none';
   if(soloIngles()){ LANG='en'; $('lang-switch').style.display='none'; }
   else $('lang-switch').style.display='flex';
@@ -606,6 +606,7 @@ const MODULOS = [
   {v:'matriz', ico:'fa-table-cells', color:'#2463EB', bg:'#EEF4FF', titulo:'Matriz de riesgos', texto:'Peligros, evaluación y contramedidas acordadas por el equipo de Safety, con un solo criterio.'},
   {v:'analisis', ico:'fa-clipboard-check', color:'#12805C', bg:'#ECFDF5', titulo:'JSA y JRA', texto:'Análisis de riesgo que se llena desde la matriz y genera el formato oficial para firma.'},
   {v:'eventos', ico:'fa-bullhorn', color:'#D97706', bg:'#FFFBEB', titulo:'Comunicados y alertas', texto:'Comunicados de incidentes y alertas de actos inseguros, listos para imprimir.'},
+  {v:'personal', ico:'fa-user-shield', color:'#B45309', bg:'#FFFBEB', titulo:'Personal e incidentes', texto:'Lista de personal y registro confidencial de las personas que han tenido incidentes o alertas.'},
   {v:'kpi', ico:'fa-chart-column', color:'#7C3AED', bg:'#F5F3FF', titulo:'Indicadores', texto:'Gráficas de eventos por mes, área y tipo, y el plano de la planta.'},
   {v:'mcontr', ico:'fa-address-book', color:'#0369A1', bg:'#F0F9FF', titulo:'Matriz de contratistas', texto:'Perfil de cada empresa y trabajador: cursos, exámenes, DC-3, credencial azul y JSA.'},
   {v:'contratistas', ico:'fa-id-card', color:'#0E7490', bg:'#ECFEFF', titulo:'Contratistas y DC-3', texto:'Empresas, trabajadores, constancias DC-3 con vigencia y aptitud por permiso de trabajo.'},
@@ -635,6 +636,7 @@ function showView(v){
   if(v==='analisis') cargarAnalisis();
   if(v==='eventos') cargarEventos();
   if(v==='kpi') cargarKPI();
+  if(v==='personal') cargarPersonalVista();
   if(v==='contratistas') cargarContratistas();
   if(v==='mcontr') cargarMatrizContr();
   if(v==='cursos') cargarCursos();
@@ -963,6 +965,9 @@ function L(es, en){ if(en && !Object.prototype.hasOwnProperty.call(TEXT_I18N, es
 const tok = () => SESSION && SESSION.token;
 const perm = p => !!(BOOT && BOOT.permisos && (BOOT.permisos.lista||[]).includes(p));
 const esGestor = () => perm('comunicados');    // emite comunicados y alertas
+// v0.15.12: lista de personal y registro de personas con incidentes (confidencial)
+const puedePersonal = () => esGestor() || perm('verTodo') || puedeAdministrar() || !!(SESSION && SESSION.user && SESSION.user.rol==='admin');
+L('Personal e incidentes','Personnel and incidents'); L('Lista de personal y registro confidencial de las personas que han tenido incidentes o alertas.','Personnel list and confidential register of people who have had incidents or alerts.');
 const esSafety = () => perm('revisar');        // revisa riesgos y actividades, aprueba JSA/JRA
 const esCap = () => perm('capacitacion');      // capacitación, contratistas y DC-3
 // Matriz de contratistas: todo el equipo de Safety (y Servicio médico para sus datos)
@@ -1552,13 +1557,14 @@ function guardarEditorDashboard(){
   guardarKPG(); closeModal('m-gen'); renderKPI();
 }
 
+/* v0.15.12: 3D real en pastel y dona (lo dibuja board.js): se inclina solo el pastel, con canto y sombra;
+   la leyenda y los textos quedan nítidos. Aplica a todas las gráficas de pastel/dona de Indicadores y del Tablero. */
+try{ window.KCS_3D = localStorage.getItem('kt-pastel3d')==='1'; }catch(e){ window.KCS_3D = false; }
 function alternarPastel3D(){
-  const host=$('kpi-body'); if(!host)return;
-  host.classList.toggle('pastel-3d');
-  document.querySelectorAll('#kpi-body canvas').forEach(c=>{
-    try{const ch=Chart.getChart(c);if(ch)c.dataset.chartKind=ch.config.type;}catch(e){}
-  });
-  toast(host.classList.contains('pastel-3d')?L('Perspectiva 3D visual activada para gráficos de pastel.','3D perspective view enabled for pie charts.'):L('Vista 2D restaurada.','2D view restored.'));
+  window.KCS_3D = !window.KCS_3D;
+  try{ localStorage.setItem('kt-pastel3d', window.KCS_3D?'1':'0'); }catch(e){}
+  renderKPI();
+  toast(window.KCS_3D?L('Pastel 3D activado en todas las gráficas de pastel y dona.','3D pie enabled on all pie and donut charts.'):L('Vista 2D restaurada.','2D view restored.'));
 }
 async function cargarGeneradorPPTX(){
   const obtener=()=>window.PptxGenJS||window.pptxgen||window.pptxgenjs||null;
@@ -1580,15 +1586,35 @@ async function cargarGeneradorPPTX(){
 function abrirMenuPPTX(){
   const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
   const previo = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  // v0.15.12: el usuario elige qué secciones del reporte y qué gráficas del dashboard van en la presentación
+  let selRM = null; try{ selRM = JSON.parse(localStorage.getItem('kt-rm-secs')||'null'); }catch(e){}
+  const secs = (window.KRM && KRM.SECCIONES) || [];
+  const chk = (grp, v, t, on) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff;cursor:pointer;font-size:.84rem"><input type="checkbox" data-${grp}="${esc(v)}" ${on?'checked':''} style="margin-top:3px"><span>${esc(t)}</span></label>`;
+  const graf = canvasDashboard();
+  const todo = grp => `<span style="display:inline-flex;gap:6px"><button class="btn-g btn-sm" type="button" onclick="document.querySelectorAll('[data-${grp}]').forEach(x=>x.checked=true)">${esc(L('Todas','All'))}</button><button class="btn-g btn-sm" type="button" onclick="document.querySelectorAll('[data-${grp}]').forEach(x=>x.checked=false)">${esc(L('Ninguna','None'))}</button></span>`;
   modal(1, L('Generar PowerPoint','Generate PowerPoint'),
     `<div class="box" style="margin-bottom:12px"><div class="sec-title" style="margin-top:0">${esc(L('Reporte mensual de Safety','Monthly Safety Report'))}</div>
-      <p class="help">${esc(L('Presentación en inglés con el formato del reporte mensual: KPIs por área y Safety Cross, comparativo anual, por mes, First aid, Property damage, status de problem solving y dos diapositivas por cada incidente del mes (descripción y contramedidas). Las gráficas son editables en PowerPoint; las fotos y «Next steps» se agregan a mano.','English presentation in the monthly report format: KPIs per area and Safety Cross, yearly comparison, per month, First aid, Property damage, problem solving status and two slides per incident of the month (description and countermeasures). Charts are editable in PowerPoint; photos and «Next steps» are added by hand.'))}</p>
-      <div class="toolbar" style="gap:8px;flex-wrap:wrap;align-items:end"><div style="margin:0"><label class="lbl">${esc(L('Mes del reporte','Report month'))}</label><input class="inp" type="month" id="rm-mes" value="${previo}" max="${new Date().toISOString().slice(0,7)}"></div>
+      <p class="help">${esc(L('Presentación en inglés con el formato del reporte mensual. Las gráficas son editables en PowerPoint; las fotos y «Next steps» se agregan a mano. La portada siempre se incluye.','English presentation in the monthly report format. Charts are editable in PowerPoint; photos and «Next steps» are added by hand. The cover is always included.'))}</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 6px"><b style="font-size:.85rem">${esc(L('Diapositivas que se incluyen','Slides to include'))}</b>${todo('rm')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px">${secs.map(x=>chk('rm', x[0], x[1], !selRM || selRM.includes(x[0]))).join('')}</div>
+      <div class="toolbar" style="gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px"><div style="margin:0"><label class="lbl">${esc(L('Mes del reporte','Report month'))}</label><input class="inp" type="month" id="rm-mes" value="${previo}" max="${new Date().toISOString().slice(0,7)}"></div>
       <button class="btn-p" type="button" id="rm-btn" onclick="generarReporteMensual()"><i class="fas fa-file-powerpoint" style="margin-right:6px"></i>${esc(L('Generar reporte mensual','Generate monthly report'))}</button></div></div>
     <div class="box"><div class="sec-title" style="margin-top:0">${esc(L('Gráficas del dashboard','Dashboard charts'))}</div>
-      <p class="help">${esc(L('Una diapositiva por cada gráfica visible en esta pestaña, como imagen.','One slide per chart visible in this tab, as an image.'))}</p>
-      <button class="btn-g" type="button" onclick="closeModal('m-gen');exportarDashboardPPTX()"><i class="fas fa-images" style="margin-right:6px"></i>${esc(L('Exportar gráficas','Export charts'))}</button></div>`,
+      <p class="help">${esc(L('Una diapositiva por cada gráfica elegida de esta pestaña, como imagen.','One slide per chosen chart in this tab, as an image.'))}</p>
+      ${graf.length ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 6px"><b style="font-size:.85rem">${esc(L('Gráficas que se incluyen','Charts to include'))} (${graf.length})</b>${todo('gd')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px;max-height:240px;overflow:auto">${graf.map((g,i)=>chk('gd', i, g.titulo, true)).join('')}</div>` : `<p class="help">${esc(L('No hay gráficas visibles en esta pestaña.','No charts visible in this tab.'))}</p>`}
+      <button class="btn-g" type="button" style="margin-top:10px" onclick="exportarGraficasElegidas()" ${graf.length?'':'disabled'}><i class="fas fa-images" style="margin-right:6px"></i>${esc(L('Exportar gráficas','Export charts'))}</button></div>`,
     `<button class="btn-g" onclick="closeModal('m-gen')">${esc(L('Cerrar','Close'))}</button>`);
+}
+// Gráficas visibles de la pestaña actual de Indicadores, con su título
+function canvasDashboard(){
+  return [...document.querySelectorAll('#kpi-body canvas')].filter(c=>c.width>80&&c.height>80&&c.offsetParent!==null&&c.closest('.chart-card')?.style.display!=='none')
+    .map((c,i)=>{ const card=c.closest('.b-sec,[data-kg],.card'); const h=card&&card.querySelector('h3'); let t=h?h.innerText.replace(/^\s*\d+\s*/,'').trim():''; return {canvas:c, titulo:t||L('Gráfica','Chart')+' '+(i+1)}; });
+}
+function exportarGraficasElegidas(){
+  const elegidas=[...document.querySelectorAll('[data-gd]')].filter(x=>x.checked).map(x=>Number(x.dataset.gd));
+  if(!elegidas.length){ toast(L('Elige al menos una gráfica.','Choose at least one chart.'),'err'); return; }
+  closeModal('m-gen'); exportarDashboardPPTX(elegidas);
 }
 async function imagenDataURL(url){
   try{ const r = await fetch(url, {cache:'force-cache'}); if(!r.ok) return null; const b = await r.blob();
@@ -1597,6 +1623,8 @@ async function imagenDataURL(url){
 async function generarReporteMensual(){
   const v = val('rm-mes'); if(!/^\d{4}-\d{2}$/.test(v)){ toast(L('Elige el mes del reporte.','Choose the report month.'),'err'); return; }
   if(!window.KRM){ toast(L('Falta reporte-mensual.js: súbelo a GitHub junto con index.html.','reporte-mensual.js is missing: upload it to GitHub with index.html.'),'err'); return; }
+  const secciones = [...document.querySelectorAll('[data-rm]')].filter(x=>x.checked).map(x=>x.dataset.rm);
+  try{ localStorage.setItem('kt-rm-secs', JSON.stringify(secciones)); }catch(e){}
   const [anio, mes] = v.split('-'), btn = $('rm-btn'); if(btn){ btn.disabled = true; btn.textContent = L('Preparando…','Preparing…'); }
   try{
     const [PptxCtor, board, det, fondo, ktmex, ktmexGrande, safety] = await Promise.all([cargarGeneradorPPTX(), api({action:'boardDatos', token:tok()}), api({action:'reporteMensualDatos', token:tok(), anio, mes}),
@@ -1604,13 +1632,13 @@ async function generarReporteMensual(){
     if(!board || !board.success) throw new Error((board&&board.error) || L('No se pudieron leer los incidentes.','Could not read incidents.'));
     if(!det || !det.success) throw new Error((det&&det.error) || L('No se pudo leer el detalle del mes.','Could not read the month detail.'));
     const grupos = e => (window.KF && KF.gruposDeEvento) ? KF.gruposDeEvento(e) : (e.parteRE ? [e.parteRE] : []);
-    const pptx = KRM.construir(PptxCtor, {anio:Number(anio), mes:Number(mes), board, det, grupos, hoy:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}, {fondo, ktmex, ktmexGrande, safety});
+    const pptx = KRM.construir(PptxCtor, {anio:Number(anio), mes:Number(mes), board, det, grupos, secciones, hoy:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}, {fondo, ktmex, ktmexGrande, safety});
     await pptx.writeFile({fileName:`Safety_${KRM.MESES[Number(mes)-1]}_${anio}.pptx`});
     closeModal('m-gen'); toast(L('Reporte mensual generado.','Monthly report generated.'));
   }catch(e){ console.error(e); toast((e&&e.message) || L('No se pudo generar el reporte.','Could not generate the report.'),'err'); }
   finally{ if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fas fa-file-powerpoint" style="margin-right:6px"></i>'+esc(L('Generar reporte mensual','Generate monthly report')); } }
 }
-async function exportarDashboardPPTX(){
+async function exportarDashboardPPTX(elegidas){
   const btn=document.getElementById('btn-pptx-dashboard');if(btn){btn.disabled=true;btn.textContent=L('Preparando…','Preparing…');}
   try{
     const PptxCtor=await cargarGeneradorPPTX();
@@ -1618,21 +1646,176 @@ async function exportarDashboardPPTX(){
     const addHeader=(slide,title)=>{slide.background={color:'F4F7FB'};slide.addText(title,{x:.45,y:.22,w:12.3,h:.42,fontFace:'Aptos Display',fontSize:22,bold:true,color:'14213D'});slide.addText('KTMEX Safety · '+new Date().toLocaleDateString('es-MX'),{x:.48,y:.72,w:12,h:.2,fontSize:9,color:'64748B'});};
     const kpis=[...document.querySelectorAll('#kpi-body .kpi')].slice(0,12);let s=pptx.addSlide();addHeader(s,'Indicadores de Seguridad · '+(typeof KP_ANIO!=='undefined'?KP_ANIO:''));
     kpis.forEach((el,i)=>{const v=el.querySelector('.v')?.innerText||'',l=el.querySelector('.l')?.innerText||'',col=i%4,row=Math.floor(i/4);s.addShape(pptx.ShapeType.roundRect,{x:.5+col*3.1,y:1.1+row*1.0,w:2.85,h:.78,rectRadius:.08,line:{color:'D8E0EA'},fill:{color:'FFFFFF'}});s.addText(v,{x:.65+col*3.1,y:1.2+row*1.0,w:2.5,h:.25,fontSize:20,bold:true,color:'1D3557'});s.addText(l,{x:.65+col*3.1,y:1.52+row*1.0,w:2.5,h:.2,fontSize:9,color:'64748B'});});
-    const canvases=[...document.querySelectorAll('#kpi-body canvas')].filter(c=>c.width>80&&c.height>80&&c.closest('.chart-card')?.style.display!=='none');
-    canvases.forEach((c,i)=>{const slide=pptx.addSlide();addHeader(slide,c.closest('.card')?.querySelector('h3')?.innerText||('Gráfica '+(i+1)));slide.addImage({data:c.toDataURL('image/png',1),x:.65,y:1.15,w:12,h:5.8,sizingCrop:true});});
+    const lista=canvasDashboard().filter((g,i)=>!Array.isArray(elegidas)||elegidas.includes(i)), canvases=lista.map(g=>g.canvas);
+    lista.forEach((g,i)=>{const c=g.canvas,slide=pptx.addSlide();addHeader(slide,g.titulo);slide.addImage({data:c.toDataURL('image/png',1),x:.65,y:1.15,w:12,h:5.8,sizingCrop:true});});
     if(!canvases.length)s.addText('No se encontraron gráficas visibles en esta pestaña.',{x:.7,y:2.2,w:11,h:.5,fontSize:18,color:'64748B'});
     await pptx.writeFile({fileName:'KTMEX_Safety_Dashboard_'+new Date().toISOString().slice(0,10)+'.pptx'});toast(L('Presentación PowerPoint generada.','PowerPoint presentation generated.'));
   }catch(e){console.error(e);toast((e&&e.message)||L('No se pudo generar PowerPoint.','Could not generate PowerPoint.'),'err');}
   finally{if(btn){btn.disabled=false;btn.innerHTML='<i class="fas fa-file-powerpoint" style="margin-right:6px"></i>PowerPoint';}}
 }
 
+/* ═══ v0.15.12 · Personal: número de empleado → nombre automático; registro confidencial ═══
+   Los datos de las personas NUNCA se imprimen ni salen en indicadores, board o PowerPoint. */
+let PERS = null, PERS_MAP = {}, PERS_PROM = null;
+const normNumEmp = v => String(v==null?'':v).trim().replace(/\.0+$/,'').toUpperCase();
+async function cargarPersonalCache(forzar){
+  if(!puedePersonal()) return [];
+  if(PERS && !forzar) return PERS;
+  if(PERS_PROM && !forzar) return PERS_PROM;
+  PERS_PROM = api({action:'personalLista', token:tok()}).then(r=>{ PERS = (r&&r.success&&r.personas)||[]; PERS_MAP = {}; PERS.forEach(p=>{ PERS_MAP[normNumEmp(p.numeroEmpleado)] = p; }); PERS_PROM = null; return PERS; }).catch(()=>{ PERS_PROM = null; return PERS||[]; });
+  return PERS_PROM;
+}
+function cajaPersonasEv(com, pv){
+  if(!esGestor()) return '';
+  return `<div class="box" style="border-color:#FCD34D;background:#FFFBEB"><div class="sec-title" style="margin-top:0"><i class="fas fa-user-lock" style="margin-right:6px;color:#B45309"></i>${esc(L('Personas involucradas · confidencial (nunca se imprime)','People involved · confidential (never printed)'))}</div>
+    <p class="help">${esc(L('Escribe el número de empleado y el nombre se llena solo. Estos datos solo los ve Safety: no aparecen en el comunicado o alerta impresos, ni en indicadores, tablero o PowerPoint; sirven para el registro de personas con incidentes.','Type the employee number and the name fills in automatically. Only Safety sees this: it does not appear on the printed communication or alert, nor in indicators, dashboard or PowerPoint; it feeds the register of people with incidents.'))}</p>
+    <datalist id="dl-personal">${(PERS||[]).filter(p=>p.activo!==false).map(p=>`<option value="${esc(p.numeroEmpleado)}" label="${esc(p.nombre)}">`).join('')}</datalist>
+    <div id="ev-personas"></div>
+    <div class="toolbar" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn-g btn-sm" type="button" onclick="agregarPersonaEv()"><i class="fas fa-user-plus" style="margin-right:6px"></i>${esc(L('Agregar persona','Add person'))}</button>
+    ${com?`<div style="min-width:220px">${fld(L('Género (solo para el board, sin nombre)','Gender (board only, no name)'), sel('ev-p-genero',[{v:'Hombre',t:L('Hombre','Male')},{v:'Mujer',t:L('Mujer','Female')}],pv.genero,'—'))}</div>`:''}</div></div>`;
+}
+function estadoPersonaEv(x, i){
+  const ok = !!PERS_MAP[normNumEmp(x.numeroEmpleado)], num = String(x.numeroEmpleado||'').trim();
+  return ok ? `<span class="badge b-done">✓ ${esc(L('En la lista','In the list'))}</span>`
+    : num ? `<span class="badge b-pend">${esc(L('No está en la lista','Not in the list'))}</span> <button class="btn-g btn-sm" type="button" onclick="agregarALista(${i})">${esc(L('Agregar a la lista','Add to the list'))}</button>` : '';
+}
+function filaPersonaEv(x, i){
+  const ok = !!PERS_MAP[normNumEmp(x.numeroEmpleado)], estado = estadoPersonaEv(x, i);
+  return `<div class="grid-4" data-pfila="${i}" style="align-items:end;margin-bottom:6px">
+    ${fld(L('Número de empleado','Employee number'), `<input class="inp" id="ev-pn-${i}" value="${esc(x.numeroEmpleado||'')}" list="dl-personal" autocomplete="off" inputmode="numeric" oninput="numPersonaEv(${i},this.value)">`)}
+    ${fld(L('Nombre','Name'), `<input class="inp" id="ev-pnom-${i}" value="${esc(x.nombre||'')}" ${ok?'readonly style="background:#F1F5F9"':''} oninput="EVF.personas[${i}].nombre=this.value" placeholder="${esc(L('Se llena con el número','Filled from the number'))}">`)}
+    <div><label class="lbl">${esc(L('Departamento · puesto','Department · position'))}</label><div class="help" id="ev-pdep-${i}" style="min-height:38px;display:flex;align-items:center">${esc([x.departamento,x.puesto].filter(Boolean).join(' · ')||'—')}</div></div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-bottom:6px"><span id="ev-pst-${i}">${estado}</span><button class="btn-g btn-sm" type="button" onclick="quitarPersonaEv(${i})" title="${esc(L('Quitar','Remove'))}" aria-label="${esc(L('Quitar','Remove'))}">✕</button></div></div>`;
+}
+function pintarPersonasEv(){ const b=$('ev-personas'); if(!b) return; b.innerHTML = (EVF.personas||[]).length ? EVF.personas.map(filaPersonaEv).join('') : `<p class="help" style="margin:0">${esc(L('Sin personas registradas.','No people recorded.'))}</p>`; }
+function agregarPersonaEv(){ EVF.personas = EVF.personas||[]; if(EVF.personas.length>=20) return; EVF.personas.push({numeroEmpleado:'', nombre:'', departamento:'', puesto:'', enLista:false}); pintarPersonasEv(); const x=$('ev-pn-'+(EVF.personas.length-1)); if(x) x.focus(); }
+function quitarPersonaEv(i){ EVF.personas.splice(i,1); pintarPersonasEv(); }
+function numPersonaEv(i, v){
+  const x = EVF.personas[i]; if(!x) return; x.numeroEmpleado = v;
+  const p = PERS_MAP[normNumEmp(v)], nom = $('ev-pnom-'+i);
+  if(p){ x.nombre = p.nombre; x.departamento = p.departamento; x.puesto = p.puesto; x.enLista = true; nom.value = p.nombre; nom.readOnly = true; nom.style.background = '#F1F5F9'; }
+  else { if(x.enLista){ x.nombre=''; nom.value=''; } x.enLista = false; x.departamento = ''; x.puesto = ''; nom.readOnly = false; nom.style.background = ''; }
+  $('ev-pdep-'+i).textContent = [x.departamento,x.puesto].filter(Boolean).join(' · ') || '—';
+  const st = $('ev-pst-'+i); if(st) st.innerHTML = estadoPersonaEv(x,i);
+}
+function deptosPersonal(){ return [...new Set((PERS||[]).map(p=>p.departamento).filter(Boolean))].sort(); }
+function formPersona(p, original){
+  return `<div class="grid-2">${fld(L('Número de empleado','Employee number'), inp('pe-num', p.numeroEmpleado||'', 'inputmode="numeric" autocomplete="off"'))}${fld(L('Nombre completo','Full name'), inp('pe-nom', p.nombre||'', 'autocomplete="off"'))}</div>
+    <div class="grid-2">${fld(L('Departamento','Department'), inp('pe-dep', p.departamento||'', 'list="dl-pe-dep" autocomplete="off"'))}${fld(L('Puesto','Position'), inp('pe-pue', p.puesto||'', 'autocomplete="off"'))}</div>
+    <datalist id="dl-pe-dep">${deptosPersonal().map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+    ${original?`<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="pe-act" ${p.activo!==false?'checked':''}>${esc(L('Activo (aparece al capturar comunicados y alertas)','Active (shown when capturing communications and alerts)'))}</label>`:''}`;
+}
+async function guardarPersonaForm(original){
+  const persona = {numeroEmpleado:val('pe-num'), nombre:val('pe-nom'), departamento:val('pe-dep'), puesto:val('pe-pue'), activo: $('pe-act') ? $('pe-act').checked : true};
+  const r = await llamar({action:'personalGuardar', token:tok(), persona, original:original||''}, original?L('Datos actualizados.','Data updated.'):L('Persona agregada a la lista.','Person added to the list.'));
+  if(!r || !r.success) return null;
+  await cargarPersonalCache(true); return r.persona;
+}
+function agregarALista(i){
+  const x = EVF.personas[i]||{};
+  modal(2, L('Agregar a la lista de personal','Add to the personnel list'), `<p class="help">${esc(L('La persona queda en la lista para los siguientes comunicados y alertas.','The person stays in the list for future communications and alerts.'))}</p>${formPersona({numeroEmpleado:x.numeroEmpleado, nombre:x.nombre})}`,
+    `<button class="btn-g" onclick="closeModal('m-gen2')">${esc(L('Cancelar','Cancel'))}</button><button class="btn-p" onclick="guardarPersonaDesdeEv(${i})">${esc(L('Guardar','Save'))}</button>`);
+}
+async function guardarPersonaDesdeEv(i){
+  const p = await guardarPersonaForm(''); if(!p) return; closeModal('m-gen2');
+  EVF.personas[i] = Object.assign({}, EVF.personas[i], {numeroEmpleado:p.numeroEmpleado, nombre:p.nombre, departamento:p.departamento, puesto:p.puesto, enLista:true});
+  const dl=$('dl-personal'); if(dl) dl.innerHTML=(PERS||[]).filter(x=>x.activo!==false).map(x=>`<option value="${esc(x.numeroEmpleado)}" label="${esc(x.nombre)}">`).join('');
+  pintarPersonasEv();
+}
+
+/* Vista «Personal e incidentes» */
+let PV = {tab:'registro', reg:null, q:'', ql:'', soloRep:false, verBajas:false};
+async function cargarPersonalVista(){
+  const b = $('personal-body'); if(!b) return;
+  b.innerHTML = cabecera(L('Personal e incidentes','Personnel and incidents'), L('Información confidencial: solo la ve Safety.','Confidential information: only Safety sees it.'), '') + `<p class="help">${esc(L('Cargando…','Loading…'))}</p>`;
+  const [reg] = await Promise.all([api({action:'personalRegistro', token:tok()}), cargarPersonalCache(true)]);
+  PV.reg = reg && reg.success ? reg.personas : []; if(reg && !reg.success) toast(reg.error||L('No se pudo cargar el registro.','Could not load the register.'),'err');
+  pintarPersonalVista();
+}
+function tabPersonal(t){ PV.tab=t; pintarPersonalVista(); }
+const CLS_BADGE = {'Lesión':'b-red','Tratamiento médico':'b-red','Primer auxilio':'b-pend','Daño a la propiedad':'b-info','Casi accidente':'b-off'};
+function pintarPersonalVista(){
+  const b = $('personal-body'); if(!b) return;
+  const acc = PV.tab==='registro'
+    ? `<button class="btn-g btn-sm" type="button" onclick="exportarRegistroPersonal()"><i class="fas fa-file-csv" style="margin-right:6px"></i>${esc(L('Exportar a Excel (CSV)','Export to Excel (CSV)'))}</button>`
+    : `<button class="btn-g btn-sm" type="button" onclick="$('pe-xlsx').click()"><i class="fas fa-file-import" style="margin-right:6px"></i>${esc(L('Importar Excel','Import Excel'))}</button><input type="file" id="pe-xlsx" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarPersonalExcel(this)"><button class="btn-p btn-sm" type="button" onclick="editarPersona('')"><i class="fas fa-user-plus" style="margin-right:6px"></i>${esc(L('Agregar persona','Add person'))}</button>`;
+  b.innerHTML = cabecera(L('Personal e incidentes','Personnel and incidents'), L('Información confidencial: solo la ve Safety. No se imprime en comunicados ni alertas.','Confidential information: only Safety sees it. It is not printed on communications or alerts.'), acc)
+    + pestanas([['registro',L('Registro de incidentes por persona','Incident register by person'),'fa-user-clock'],['lista',L('Lista de personal','Personnel list'),'fa-address-book']], PV.tab, 'tabPersonal')
+    + `<div id="pv-cuerpo"></div>`;
+  if(PV.tab==='registro') pintarRegistroPersonal(); else pintarListaPersonal();
+}
+function pintarRegistroPersonal(){
+  const q = normNomTxt(PV.q), l = (PV.reg||[]).filter(p=>(!q || normNomTxt(p.nombre+' '+p.numeroEmpleado+' '+p.departamento).includes(q)) && (!PV.soloRep || p.eventos.length>1));
+  const conIncid = (PV.reg||[]).length, rep = (PV.reg||[]).filter(p=>p.eventos.length>1).length;
+  const filas = l.slice(0,400).map((p,i)=>{ const c={}; p.eventos.forEach(e=>{ const k=e.clase==='ALERTA'?L('Alerta','Alert'):(e.clasificacion||'—'); c[k]=(c[k]||0)+1; });
+    return `<tr><td>${esc(p.numeroEmpleado||'—')}</td><td><b>${esc(p.nombre||'—')}</b>${p.enLista?'':`<div class="help" style="margin:0">${esc(L('No está en la lista de personal','Not in the personnel list'))}</div>`}</td><td>${esc(p.departamento||'—')}</td>
+      <td style="text-align:center"><b>${p.eventos.length}</b></td><td>${Object.keys(c).map(k=>`<span class="badge ${CLS_BADGE[k]||'b-off'}" style="margin:1px">${esc(k)}: ${c[k]}</span>`).join(' ')}</td>
+      <td>${esc((p.eventos[0]||{}).fecha||'')}</td><td><button class="btn-g btn-sm" type="button" onclick="verRegistroPersona(${(PV.reg||[]).indexOf(p)})">${esc(L('Ver','View'))}</button></td></tr>`; }).join('');
+  $('pv-cuerpo').innerHTML = `<div class="grid-3" style="margin-bottom:12px">${[[conIncid,L('Personas con incidentes o alertas','People with incidents or alerts')],[rep,L('Con más de un evento','With more than one event')],[(PERS||[]).filter(p=>p.activo!==false).length,L('Personas activas en la lista','Active people in the list')]].map(x=>`<div class="card kpi" style="padding:14px"><div class="v" style="font-size:1.6rem;font-weight:800">${x[0]}</div><div class="l help" style="margin:0">${esc(x[1])}</div></div>`).join('')}</div>
+    <div class="toolbar" style="gap:10px;flex-wrap:wrap;margin-bottom:10px"><input class="inp" style="max-width:340px" placeholder="${esc(L('Buscar por nombre, número o departamento','Search by name, number or department'))}" value="${esc(PV.q)}" oninput="PV.q=this.value;pintarRegistroPersonal();this.focus();this.setSelectionRange(this.value.length,this.value.length)" id="pv-q">
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${PV.soloRep?'checked':''} onchange="PV.soloRep=this.checked;pintarRegistroPersonal()">${esc(L('Solo con más de un evento','Only with more than one event'))}</label></div>
+    <div class="card" style="overflow:auto"><table class="tbl-kp"><thead><tr><th>${esc(L('No. empleado','Employee no.'))}</th><th>${esc(L('Nombre','Name'))}</th><th>${esc(L('Departamento','Department'))}</th><th>${esc(L('Eventos','Events'))}</th><th>${esc(L('Clasificación','Classification'))}</th><th>${esc(L('Último','Latest'))}</th><th></th></tr></thead><tbody>${filas||`<tr><td colspan="7" class="help">${esc(L('Sin resultados.','No results.'))}</td></tr>`}</tbody></table></div>
+    ${l.length>400?`<p class="help">${esc(L('Se muestran los primeros 400; usa la búsqueda.','Showing the first 400; use the search.'))}</p>`:''}`;
+  const q2=$('pv-q'); if(q2 && PV._foco){ q2.focus(); }
+}
+const normNomTxt = v => String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+function verRegistroPersona(i){
+  const p = (PV.reg||[])[i]; if(!p) return;
+  const filas = p.eventos.map(e=>`<tr><td>${esc(e.folio)}</td><td>${esc(e.clase==='ALERTA'?L('Alerta','Alert'):L('Comunicado','Communication'))}</td><td>${esc(e.fecha)}</td><td>${esc(e.clasificacion||e.tipo||'—')}</td><td>${esc(e.area||'—')}</td><td style="text-align:center">${e.diasPerdidos||''}</td><td>${esc(e.estatus||'')}</td></tr>`).join('');
+  modal(1, (p.nombre||'—')+(p.numeroEmpleado?' · '+p.numeroEmpleado:''), `<p class="help">${esc([p.departamento,p.puesto].filter(Boolean).join(' · '))} · ${p.eventos.length} ${esc(L('eventos','events'))}</p>
+    <div style="overflow:auto;max-height:60vh"><table class="tbl-kp"><thead><tr><th>Folio</th><th>${esc(L('Tipo','Type'))}</th><th>${esc(L('Fecha','Date'))}</th><th>${esc(L('Clasificación','Classification'))}</th><th>${esc(L('Área','Area'))}</th><th>${esc(L('Días perdidos','Lost days'))}</th><th>${esc(L('Estatus','Status'))}</th></tr></thead><tbody>${filas}</tbody></table></div>`,
+    `<button class="btn-g" onclick="closeModal('m-gen')">${esc(L('Cerrar','Close'))}</button>`);
+}
+function descargarCSV(nombre, filas){
+  const csv = '﻿' + filas.map(r=>r.map(c=>{ const t=String(c==null?'':c); return /[",;\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t; }).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download = nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function exportarRegistroPersonal(){
+  const filas = [['Numero de empleado','Nombre','Departamento','Puesto','Folio','Tipo','Fecha','Clasificacion','Area','Dias perdidos','Estatus']];
+  (PV.reg||[]).forEach(p=>p.eventos.forEach(e=>filas.push([p.numeroEmpleado,p.nombre,p.departamento,p.puesto,e.folio,e.clase==='ALERTA'?'Alerta':'Comunicado',e.fecha,e.clasificacion||e.tipo,e.area,e.diasPerdidos,e.estatus])));
+  descargarCSV('Registro_personal_incidentes_'+hoy()+'.csv', filas);
+}
+function pintarListaPersonal(){
+  const q = normNomTxt(PV.ql), l = (PERS||[]).filter(p=>(PV.verBajas || p.activo!==false) && (!q || normNomTxt(p.nombre+' '+p.numeroEmpleado+' '+p.departamento+' '+p.puesto).includes(q)))
+    .sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
+  const filas = l.slice(0,500).map(p=>`<tr${p.activo===false?' style="opacity:.6"':''}><td>${esc(p.numeroEmpleado)}</td><td><b>${esc(p.nombre)}</b></td><td>${esc(p.departamento||'—')}</td><td>${esc(p.puesto||'—')}</td><td>${p.activo===false?`<span class="badge b-off">${esc(L('Baja','Inactive'))}</span>`:`<span class="badge b-done">${esc(L('Activo','Active'))}</span>`}</td>
+    <td><button class="btn-g btn-sm" type="button" onclick="editarPersona('${esc(p.numeroEmpleado)}')">${esc(L('Editar','Edit'))}</button></td></tr>`).join('');
+  $('pv-cuerpo').innerHTML = `<div class="toolbar" style="gap:10px;flex-wrap:wrap;margin-bottom:10px"><input class="inp" id="pv-ql" style="max-width:340px" placeholder="${esc(L('Buscar por nombre, número, departamento o puesto','Search by name, number, department or position'))}" value="${esc(PV.ql)}" oninput="PV.ql=this.value;pintarListaPersonal();const x=$('pv-ql');x.focus();x.setSelectionRange(x.value.length,x.value.length)">
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${PV.verBajas?'checked':''} onchange="PV.verBajas=this.checked;pintarListaPersonal()">${esc(L('Mostrar bajas','Show inactive'))}</label><span class="help" style="margin:0">${l.length} ${esc(L('personas','people'))}</span></div>
+    <p class="help">${esc(L('Para actualizar la lista completa usa «Importar Excel» con las columnas: número de empleado, nombre, departamento y puesto (como el archivo Personal.xlsx). Las personas que ya existen se actualizan y las nuevas se agregan; nadie se borra.','To update the full list use «Import Excel» with the columns: employee number, name, department and position (like Personal.xlsx). Existing people are updated and new ones added; nobody is deleted.'))}</p>
+    <div class="card" style="overflow:auto"><table class="tbl-kp"><thead><tr><th>${esc(L('No. empleado','Employee no.'))}</th><th>${esc(L('Nombre','Name'))}</th><th>${esc(L('Departamento','Department'))}</th><th>${esc(L('Puesto','Position'))}</th><th>${esc(L('Estatus','Status'))}</th><th></th></tr></thead><tbody>${filas||`<tr><td colspan="6" class="help">${esc(L('Sin resultados.','No results.'))}</td></tr>`}</tbody></table></div>
+    ${l.length>500?`<p class="help">${esc(L('Se muestran las primeras 500; usa la búsqueda.','Showing the first 500; use the search.'))}</p>`:''}`;
+}
+function editarPersona(num){
+  const p = num ? (PERS||[]).find(x=>x.numeroEmpleado===num) : {};
+  if(num && !p) return;
+  modal(1, num ? L('Editar persona','Edit person') : L('Agregar persona','Add person'), formPersona(p, num),
+    `<button class="btn-g" onclick="closeModal('m-gen')">${esc(L('Cancelar','Cancel'))}</button><button class="btn-p" onclick="guardarPersonaLista('${esc(num||'')}')">${esc(L('Guardar','Save'))}</button>`, '');
+}
+async function guardarPersonaLista(original){ const p = await guardarPersonaForm(original); if(!p) return; closeModal('m-gen'); pintarPersonalVista(); }
+async function importarPersonalExcel(input){
+  const f = input.files && input.files[0]; input.value=''; if(!f) return;
+  try{
+    await cargarSheetJS(); const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), {type:'array'}); const ws = wb.Sheets[wb.SheetNames[0]];
+    let filas = XLSX.utils.sheet_to_json(ws, {header:1, defval:''}).map(r=>r.map(c=>String(c).trim()));
+    const ini = filas.findIndex(r=>/^\d+$/.test(String(r[0]).replace(/\.0+$/,'')) && String(r[1]).length>2);
+    filas = ini<0 ? [] : filas.slice(ini).filter(r=>r[0] && r[1]).map(r=>[r[0],r[1],r[2]||'',r[3]||'']);
+    if(!filas.length){ toast(L('No se encontraron filas con número de empleado y nombre.','No rows with employee number and name were found.'),'err'); return; }
+    if(!confirm(L(`Se importarán ${filas.length} personas. Las que ya existen se actualizan. ¿Continuar?`,`${filas.length} people will be imported. Existing ones are updated. Continue?`))) return;
+    const r = await llamar({action:'personalImportar', token:tok(), filas});
+    if(r && r.success){ toast(L(`Importación lista: ${r.nuevos} nuevos, ${r.actualizados} actualizados, ${r.omitidos} omitidos.`,`Import done: ${r.nuevos} new, ${r.actualizados} updated, ${r.omitidos} skipped.`)); await cargarPersonalCache(true); pintarPersonalVista(); }
+  }catch(e){ console.error(e); toast(L('No se pudo leer el archivo de Excel.','Could not read the Excel file.'),'err'); }
+}
 const biF = (id, v, label, tarea) => `<div class="grid-2">${fld(label+' · '+L('español','Spanish'), (tarea?ta:inp)(id+'-es', (v&&v.es)||'', tarea?'rows="2"':''))}${fld(label+' · '+L('inglés','English'), (tarea?ta:inp)(id+'-en', (v&&v.en)||'', (tarea?'rows="2" ':'')+'placeholder="'+esc(L('Se traduce automáticamente','Translated automatically'))+'"'))}</div>`;
 const biV = id => ({es:val(id+'-es'), en:val(id+'-en')});
 async function abrirEvento(id, clase){
   if((id ? (EV.find(x=>x.id===id)||{}).clase : clase) === 'COMUNICADO') await cargarResponsables();
+  await cargarPersonalCache();
   const e = id ? JSON.parse(JSON.stringify(EV.find(x=>x.id===id))) : {clase, fecha:hoy(), datos:{acciones:[]}, privado:{}, fotos:[], estatus:'Abierto', partesCuerpo:[]};
   const com = e.clase==='COMUNICADO', d = e.datos||{}, pv = e.privado||{};
   EVF = {id:id||'', clase:e.clase, existentes:(e.fotos||[]).map((f,i)=>({id:f, rol:((d.fotosRol||[])[i])||'Evento'})), nuevas:[], acciones:(d.acciones||[]).map(a=>Object.assign({accion:{es:'',en:''}},a,{avanceBase:Number(a.avance)||0, notaRespBase:a.notaResp||'', estatusBase:a.estatus||'Abierta'})), zonas:(e.zonas||[]).map(Number), partes:(e.partesCuerpo||[]).slice()};
+  EVF.personas = (Array.isArray(pv.personas) && pv.personas.length ? pv.personas : (pv.nombre||pv.numeroEmpleado ? [{numeroEmpleado:pv.numeroEmpleado||'', nombre:pv.nombre||''}] : []))
+    .map(x=>Object.assign({numeroEmpleado:'', nombre:'', departamento:'', puesto:''}, x, {enLista:!!PERS_MAP[normNumEmp(x.numeroEmpleado)]}));
   const cuerpo = com ? `
     <div class="grid-4">${fld(L('Incidente # (consecutivo)','Incident #'), inp('ev-numero',e.numero))}${fld(L('Clasificación','Classification'), sel('ev-clasificacion',CLASIF,e.clasificacion,'—','onchange="$(\'ev-tipo-txt\').textContent=TIPO_DE[this.value]||\'—\'"'))}${fld(L('Tipo para indicadores','Type for indicators'), `<div class="inp" id="ev-tipo-txt" style="display:flex;align-items:center;background:#F1F5F9">${esc(TIPO_DE[e.clasificacion]||'—')}</div>`)}${fld(L('Turno / cuadrilla','Shift / crew'), sel('ev-turno',CATS.turno||[],e.turno,'—'))}</div>
     <div class="grid-4">${fld(L('Fecha del evento','Event date'), inp('ev-fecha',e.fecha,'type="date"'))}${fld(L('Hora del evento','Event time'), inp('ev-hora',e.hora,'type="time"'))}${fld(L('Fecha de notificación a Safety','Date notified to Safety'), inp('ev-fechaNotificacion',d.fechaNotificacion,'type="date"'))}${fld(L('Hora de notificación','Notification time'), inp('ev-horaNotificacion',d.horaNotificacion,'type="time"'))}</div>
@@ -1645,13 +1828,14 @@ async function abrirEvento(id, clase){
     <div class="grid-4">${fld(L('STOP 6 · clasificación','STOP 6 · classification'), sel('ev-stopSeveridad',STOP_SEV,e.stopSeveridad,'—'))}${fld(L('STOP 6 · riesgo','STOP 6 · risk'), sel('ev-stopRiesgo',STOP_R.map(x=>({v:x[0],t:x[0]==='NA'?x[1]:x[0].replace(/\d/,'')+' – '+x[1].replace('α · ','')})),e.stopRiesgo||'NA'))}${fld(L('Días perdidos','Lost days'), inp('ev-diasPerdidos',e.diasPerdidos||0,'type="number" min="0"'))}${fld(L('Costo estimado del daño (MXN)','Estimated damage cost (MXN)'), inp('ev-costo',e.costo||0,'type="number" min="0"'))}</div>
     <div class="sec-title">${esc(L('Parte del cuerpo afectada (solo para el sistema e indicadores)','Body part affected (system and indicators only)'))}</div>
     <div class="grid-2"><div id="ev-cuerpo"></div><div>${fld(L('Tipo de lesión (herida)','Injury (wound) type'), sel('ev-tipoLesion',lista2(TIPOS_HERIDA,e.tipoLesion),e.tipoLesion,'—'))}<p class="help" id="ev-partes-txt" style="margin-top:8px"></p></div></div>
-    <div class="box" style="border-color:#FCD34D;background:#FFFBEB"><div class="sec-title">${esc(L('Datos confidenciales (nunca se imprimen)','Confidential data (never printed)'))}</div><div class="grid-2">${fld(L('Nombre del lesionado','Injured person'), inp('ev-p-nombre',pv.nombre))}${fld(L('Número de empleado','Employee number'), inp('ev-p-numeroEmpleado',pv.numeroEmpleado))}${fld(L('Género (solo para el board, sin nombre)','Gender (board only, no name)'), sel('ev-p-genero',[{v:'Hombre',t:L('Hombre','Male')},{v:'Mujer',t:L('Mujer','Female')}],pv.genero,'—'))}</div></div>
+    ${cajaPersonasEv(true, pv)}
     ${fld(L('Estatus del comunicado (problem solving)','Communication status (problem solving)'), sel('ev-estatus',['Abierto','En seguimiento','Cerrado'],e.estatus))}`
   : `<div class="grid-4">${fld(L('No. de alerta (consecutivo)','Alert no.'), inp('ev-numero',e.numero))}${fld(L('Fecha','Date'), inp('ev-fecha',e.fecha,'type="date" onchange="sugerirMes()"'))}${fld(L('Mes (sale de la fecha)','Month (from the date)'), inp('ev-mes',d.mes||MESES[(new Date(e.fecha+'T00:00:00').getMonth())],'readonly style="background:#F1F5F9"'))}${fld(L('Día (sale de la fecha)','Day (from the date)'), inp('ev-dia',d.dia||String(new Date(e.fecha+'T00:00:00').getDate()),'readonly style="background:#F1F5F9"'))}</div>
     <div class="grid-4">${fld(L('Departamento','Department'), sel('ev-departamento',CATS.deptoAlerta||[],e.departamento,'—'))}${fld(L('Área (para indicadores)','Area (for indicators)'), sel('ev-area',areas(),e.area,'—'))}${fld(L('Turno / cuadrilla','Shift / crew'), sel('ev-turno',CATS.turno||[],e.turno,'—'))}${fld(L('Estatus','Status'), sel('ev-estatus',['Abierto','En seguimiento','Cerrado'],e.estatus))}</div>
     ${biF('ev-problema', d.problema, L('Problema detectado','Detected problem'), true)}
     ${fld(L('No cumplimiento: regla del reglamento interno','Non-compliance: internal rule'), sel('ev-regla',(CATS.regla||[]),d.regla,L('— Ninguna de la lista —','— None from the list —')))}
-    ${biF('ev-noCumplimiento', d.noCumplimiento, L('Otro no cumplimiento o detalle','Other non-compliance or detail'), true)}`;
+    ${biF('ev-noCumplimiento', d.noCumplimiento, L('Otro no cumplimiento o detalle','Other non-compliance or detail'), true)}
+    ${cajaPersonasEv(false, pv)}`;
   modal(1, (id?(e.numero||e.folio)+' · ':'') + (com?L('Comunicado de seguridad (FO-014)','Safety communication (FO-014)'):L('Alerta de seguridad (FO-005)','Safety alert (FO-005)')), cuerpo + `
     <div class="sec-title">${esc(com?L('Contramedidas inmediatas','Immediate countermeasures'):L('Acciones inmediatas (máx. 3)','Immediate actions (max. 3)'))}</div><div id="ev-acc"></div>
     <div class="sec-title">${esc(L('Fotos (máx. 3)','Photos (max. 3)'))}</div>
@@ -1660,7 +1844,7 @@ async function abrirEvento(id, clase){
     <div class="sec-title">${esc(L('Zona del layout donde ocurrió','Layout zone where it happened'))}</div><div id="ev-plano"></div>`,
     `<button class="btn-g" type="button" onclick="closeModal('m-gen')">${esc(L('Cancelar','Cancel'))}</button><button class="btn-g" type="button" onclick="traducirEvento(true)"><i class="fas fa-language" style="margin-right:6px"></i>${esc(L('Traducir al inglés','Translate to English'))}</button><button class="btn-p" type="button" id="btn-ev" onclick="vistaPreviaEvento()"><i class="fas fa-eye" style="margin-right:6px"></i>${esc(L('Vista previa','Preview'))}</button>`, 'xl');
   // cada sección se pinta por separado: si una falla, las demás siguen apareciendo
-  [pintarAcciones, pintarThumbs, pintarPlanoEvento].concat(com ? [pintarCuerpoEvento] : []).forEach(f=>{ try{ f(); }catch(err){ console.error(err); revisarArchivos(); } });
+  [pintarAcciones, pintarThumbs, pintarPlanoEvento, pintarPersonasEv].concat(com ? [pintarCuerpoEvento] : []).forEach(f=>{ try{ f(); }catch(err){ console.error(err); revisarArchivos(); } });
 }
 function sugerirMes(){ const f = new Date(val('ev-fecha')+'T00:00:00'); if(isNaN(f)) return; $('ev-mes').value = MESES[f.getMonth()]; $('ev-dia').value = f.getDate(); }
 function pintarCuerpoEvento(){
@@ -1790,7 +1974,7 @@ function leerEvento(){
     stopRiesgo:g('stopRiesgo'), stopSeveridad:g('stopSeveridad'), diasPerdidos:g('diasPerdidos'), costo:g('costo'), tipoPersona:g('tipoPersona'), estatus:g('estatus'), tipoLesion:com?g('tipoLesion'):'', tipoEvento:com?g('tipoEvento'):'',
     turnoNum:com?g('turnoNum'):'', linea:com?g('linea').trim():'', actividad:com?g('actividad').trim():'', actoCondicion:com?g('actoCondicion'):'',
     planoX:'', planoY:'', zonas:EVF.zonas, partesCuerpo:EVF.partes, datos:Object.assign(datos,{fotosRol:orden.map(f=>f.rol||'Evento')}),
-    privado: com ? {nombre:g('p-nombre'), numeroEmpleado:g('p-numeroEmpleado'), genero:g('p-genero')} : {}, _orden:orden };
+    privado: {personas:(EVF.personas||[]).filter(x=>String(x.numeroEmpleado||'').trim()||String(x.nombre||'').trim()).map(x=>({numeroEmpleado:String(x.numeroEmpleado||'').trim(), nombre:String(x.nombre||'').trim(), departamento:x.departamento||'', puesto:x.puesto||''})), genero:com?g('p-genero'):''}, _orden:orden };
 }
 async function fotosComoDataUrl(orden){ return (await Promise.all(orden.map(f=>f.dataUrl ? f.dataUrl : archivo(f.id)))).filter(Boolean); }
 async function vistaPreviaEvento(){
@@ -1934,7 +2118,7 @@ async function renderKPI(){
   KPG = KP.graficas = (KP.graficas && typeof KP.graficas==='object') ? KP.graficas : {}; KPG.kpi = KPG.kpi||{}; KPG.tablero = KPG.tablero||{};   // mismo objeto: no se pierden cambios al cambiar de pestaña o año
   const tabsKP = pestanas([['ind',L('Indicadores','Indicators'),'fa-chart-column'],['tablero',L('Tablero de incidentes','Incident dashboard'),'fa-table-cells-large']], KP_TAB, 'tabKPI');
   if(KP_TAB==='tablero'){
-    $('kpi-body').innerHTML = cabecera(L('Indicadores','Indicators'), L('Análisis integrado de incidentes y seguimiento de contramedidas.','Integrated incident analysis and countermeasure follow-up.'), `<button class="btn-g btn-sm" type="button" onclick="alternarPastel3D()"><i class="fas fa-chart-pie"></i> 3D pastel</button><button class="btn-p btn-sm" id="btn-pptx-dashboard" onclick="abrirMenuPPTX()"><i class="fas fa-file-powerpoint"></i> PowerPoint</button>`) + tabsKP + `<div id="kp-tablero"><p class="help">${esc(L('Cargando tablero…','Loading dashboard…'))}</p></div>`;
+    $('kpi-body').innerHTML = cabecera(L('Indicadores','Indicators'), L('Análisis integrado de incidentes y seguimiento de contramedidas.','Integrated incident analysis and countermeasure follow-up.'), `<button class="${window.KCS_3D?'btn-p':'btn-g'} btn-sm" type="button" onclick="alternarPastel3D()" aria-pressed="${window.KCS_3D?'true':'false'}"><i class="fas fa-chart-pie"></i> ${window.KCS_3D?'3D ✓':'3D pastel'}</button><button class="btn-p btn-sm" id="btn-pptx-dashboard" onclick="abrirMenuPPTX()"><i class="fas fa-file-powerpoint"></i> PowerPoint</button>`) + tabsKP + `<div id="kp-tablero"><p class="help">${esc(L('Cargando tablero…','Loading dashboard…'))}</p></div>`;
     const br = await llamar({action:'boardDatos', token:tok()});
     if(!br) return;
     if(!window.KBD){ $('kp-tablero').innerHTML = `<div class="err-box">${esc(L('No se cargó board.js. Súbelo a GitHub junto con index.html.','board.js was not loaded. Upload it to GitHub with index.html.'))}</div>`; return; }
@@ -1958,7 +2142,7 @@ async function renderKPI(){
   KG_DEF = {
     stop:{t:L('Clasificación STOP 6','STOP 6 classification'), type:'bar'},
     mz:{t:L('Matriz: riesgos por nivel vigente','Matrix: risks by current level'), type:'bar'}, an:{t:L('JSA y JRA por estatus','JSA and JRA by status'), type:'bar'} };
-  const accionesKPI = `<button class="btn-g btn-sm" type="button" onclick="abrirEditorDashboard()"><i class="fas fa-sliders" style="margin-right:6px"></i>${esc(L('Configurar dashboard','Configure dashboard'))}</button><button class="btn-g btn-sm" type="button" onclick="alternarPastel3D()"><i class="fas fa-chart-pie" style="margin-right:6px"></i>3D pastel</button><button class="btn-p btn-sm" id="btn-pptx-dashboard" type="button" onclick="abrirMenuPPTX()"><i class="fas fa-file-powerpoint" style="margin-right:6px"></i>PowerPoint</button>` + (esGestor()?`<button class="btn-g btn-sm" type="button" onclick="abrirEditorDatosIndicadores(false)"><i class="fas fa-pen-to-square" style="margin-right:6px"></i>${esc(L('Editar datos fuente','Edit source data'))}</button>`:'') + sel('kp-anio',anios,KP_ANIO,undefined,'onchange="KP_ANIO=this.value;renderKPI()" style="width:auto"');
+  const accionesKPI = `<button class="btn-g btn-sm" type="button" onclick="abrirEditorDashboard()"><i class="fas fa-sliders" style="margin-right:6px"></i>${esc(L('Configurar dashboard','Configure dashboard'))}</button><button class="${window.KCS_3D?'btn-p':'btn-g'} btn-sm" type="button" onclick="alternarPastel3D()" aria-pressed="${window.KCS_3D?'true':'false'}"><i class="fas fa-chart-pie" style="margin-right:6px"></i>${window.KCS_3D?'3D ✓':'3D pastel'}</button><button class="btn-p btn-sm" id="btn-pptx-dashboard" type="button" onclick="abrirMenuPPTX()"><i class="fas fa-file-powerpoint" style="margin-right:6px"></i>PowerPoint</button>` + (esGestor()?`<button class="btn-g btn-sm" type="button" onclick="abrirEditorDatosIndicadores(false)"><i class="fas fa-pen-to-square" style="margin-right:6px"></i>${esc(L('Editar datos fuente','Edit source data'))}</button>`:'') + sel('kp-anio',anios,KP_ANIO,undefined,'onchange="KP_ANIO=this.value;renderKPI()" style="width:auto"');
   $('kpi-body').innerHTML = cabecera(L('Indicadores','Indicators'), L('Se calculan solos a partir de los comunicados, alertas, análisis y la matriz. Los cambios de datos se guardan en el registro original.','Calculated automatically from communications, alerts, analyses and the matrix. Data changes are saved to the original record.'), accionesKPI) + tabsKP
     + `<div class="grid-4" style="margin-bottom:12px">${k(diasSin===null?'—':diasSin, L('Días sin accidentes','Days without accidents'),'#15803D')}${k(cuenta('Accidente'),L('Accidentes','Accidents'),'#B91C1C')}${k(cuenta('Incidente'),L('Incidentes','Incidents'))}${k(cuenta('Casi accidente'),L('Casi accidentes','Near misses'))}${k(cuenta('Daño a la propiedad'),L('Daños a la propiedad','Property damage'))}${k(ale.length,L('Alertas de actos inseguros','Unsafe-act alerts'),'#B45309')}${k(ale.filter(e=>!['Cerrada','Cerrado','Resuelta','Resuelto'].includes(String(e.estatus||'').trim())).length,L('Alertas abiertas / en seguimiento','Open / follow-up alerts'),'#B91C1C')}${k(ale.filter(e=>['Cerrada','Cerrado','Resuelta','Resuelto'].includes(String(e.estatus||'').trim())).length,L('Alertas cerradas','Closed alerts'),'#15803D')}${k(dias,L('Días perdidos','Lost days'))}${k(TF+' / '+TG, L('Tasa de frecuencia / gravedad','Frequency / severity rate'))}</div>
     <p class="help" style="margin:-4px 0 14px">${esc(`Tasa de frecuencia = accidentes × ${base.toLocaleString('es-MX')} ÷ horas-hombre. Tasa de gravedad = días perdidos × ${base.toLocaleString('es-MX')} ÷ horas-hombre. Horas-hombre del año: ${horas.toLocaleString('es-MX')}.`)}</p>
@@ -2019,13 +2203,13 @@ function pintarPlanoKPI(ev){
   const selMapa = `<div class="toolbar" style="margin:0 0 8px;gap:6px;flex-wrap:wrap">${sel('kp-mapa',[{v:'todos',t:LL('Todos los incidentes registrados','All registered incidents')},{v:'anio',t:LL('Solo el año ','Only year ')+KP_ANIO}],KP_MAPA,undefined,'onchange="KP_MAPA=this.value;pintarPlanoKPI(KP.eventos.filter(e=>String(e.fecha).startsWith(KP_ANIO)))" style="width:auto"')}`
     + (puedeKG() ? `<button class="btn-g btn-sm" type="button" onclick="abrirZonasLinea()"><i class="fas fa-map-location-dot" style="margin-right:6px"></i>${esc(L('Zonas por línea','Zones by line'))}</button>` : '')
     + `<span class="help" style="margin:0">${esc(L('Pasa el cursor por una zona para ver el resumen; haz clic para ver la lista.','Hover a zone for a summary; click it for the list.'))}</span></div>`;
-  el.innerHTML = selMapa + `<div id="kp-plano-svg" style="position:relative">${KF.layoutSVG([], conteo, false)}<div id="kp-plano-tip" class="kp-tip" hidden></div></div>`;
-  const svg = $('kp-plano-svg'), tip = $('kp-plano-tip');
+  el.innerHTML = selMapa + `<div id="kp-plano-svg" style="position:relative">${KF.layoutSVG([], conteo, false)}</div>`;
+  const svg = $('kp-plano-svg');
   svg.querySelectorAll('[data-zl]').forEach(p=>{
     const z = Number(p.dataset.zl); if(!conteo[z]) return; p.classList.add('kp-con'); p.style.cursor='pointer';
     const t = p.querySelector('title'); if(t) t.remove();
-    p.addEventListener('mousemove', evt=>{ tip.innerHTML = resumenZonaKP(z); tip.hidden=false; const b=svg.getBoundingClientRect(); let x=evt.clientX-b.left+14, y=evt.clientY-b.top+14; if(x+tip.offsetWidth>b.width) x=Math.max(4, evt.clientX-b.left-tip.offsetWidth-14); if(y+tip.offsetHeight>b.height) y=Math.max(4, evt.clientY-b.top-tip.offsetHeight-14); tip.style.left=x+'px'; tip.style.top=y+'px'; });
-    p.addEventListener('mouseleave', ()=>{ tip.hidden=true; });
+    p.addEventListener('mousemove', evt=>{ if(window.KCS && KCS.tipMostrar) KCS.tipMostrar($('kp-plano'), resumenZonaKP(z), evt.clientY, evt.clientX); });
+    p.addEventListener('mouseleave', ()=>{ if(window.KCS && KCS.tipOcultar) KCS.tipOcultar(); });
     p.addEventListener('click', ()=>listaZonaKP(z));
   });
   const top = Object.entries(conteo).sort((a,b)=>b[1]-a[1]).slice(0,8);
@@ -2041,10 +2225,10 @@ function resumenZonaKP(z){
   const l = KP_MAPA_IDX[z]||[], por={}; l.forEach(e=>{ por[e.tipo||'—']=(por[e.tipo||'—']||0)+1; });
   const tot = Object.values(KP_MAPA_IDX).reduce((a,x)=>a+x.length,0);
   const rec = l.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).slice(0,3);
-  return `<b>${esc(KF.nombreZonaPlanta(z))}</b><div>${l.length} <span>${esc(L('incidentes','incidents'))}</span> (${tot?Math.round(l.length/tot*1000)/10:0} % <span>${esc(L('del mapa','of the map'))}</span>)</div>`
-    + `<div class="kp-tip-sec">${Object.keys(por).sort((a,b)=>por[b]-por[a]).map(k=>'• '+esc(k)+': '+por[k]).join('<br>')}</div>`
-    + `<div class="kp-tip-sec"><span>${esc(L('Más recientes:','Most recent:'))}</span><br>${rec.map(e=>'• '+esc(e.folio||'—')+' · '+esc(e.fecha)+(e.linea?' · '+esc(e.linea):'')).join('<br>')}</div>`
-    + `<div class="kp-tip-pie">${esc(L('Clic para ver la lista completa','Click for the full list'))}</div>`;
+  return `<div class="kt-t">${esc(KF.nombreZonaPlanta(z))}</div><div class="kt-l"><i style="background:#DC2626"></i><span>${l.length} ${esc(LL('incidentes','incidents'))} (${tot?Math.round(l.length/tot*1000)/10:0} % ${esc(LL('del mapa','of the map'))})</span></div>`
+    + `<div class="kt-s"></div><div class="kt-h">${esc(LL('Por tipo:','By type:'))}</div>${Object.keys(por).sort((a,b)=>por[b]-por[a]).map(k=>`<div class="kt-b">• ${esc(k)}: ${por[k]}</div>`).join('')}`
+    + `<div class="kt-s"></div><div class="kt-h">${esc(LL('Más recientes:','Most recent:'))}</div>${rec.map(e=>`<div class="kt-b">• ${esc(e.folio||'—')} · ${esc(e.fecha)}${e.linea?' · '+esc(e.linea):''}</div>`).join('')}`
+    + `<div class="kt-f">${esc(LL('Clic para ver la lista completa','Click for the full list'))}</div>`;
 }
 function listaZonaKP(z){
   const l = (KP_MAPA_IDX[z]||[]).slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
@@ -2677,6 +2861,13 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
+  '0.15.12': [
+    L('Gráficas: la ventana con el detalle aparece a un lado de la tarjeta y ya no tapa la gráfica.','Charts: the detail window appears beside the card and no longer covers the chart.'),
+    L('Tablero de incidentes: cada gráfica tiene su propio filtro (⛃ Filtro) además del menú general.','Incident dashboard: each chart has its own filter (⛃ Filter) besides the general menu.'),
+    L('PowerPoint: eliges qué diapositivas del reporte mensual y qué gráficas del dashboard se incluyen.','PowerPoint: choose which monthly report slides and dashboard charts are included.'),
+    L('Pastel 3D real: con canto y sombra, leyenda nítida y el cursor coincide con cada rebanada.','Real 3D pie: with edge and shadow, sharp legend and the cursor matches each slice.'),
+    L('Personal: el número de empleado llena el nombre en comunicados y alertas (varias personas); lista editable y registro confidencial de personas con incidentes.','Personnel: the employee number fills the name in communications and alerts (several people); editable list and confidential register of people with incidents.')
+  ],
   '0.15.11': [
     L('Gráficas: el botón «Personalizar» y «Editar datos» se habilitan para el permiso board y para administradores, en Indicadores y en el Tablero de incidentes.','Charts: «Customize» and «Edit data» are enabled for the board permission and administrators, in Indicators and the Incident dashboard.'),
     L('Gráficas: se corrigió el botón «Datos» de Indicadores, que no abría.','Charts: fixed the Indicators «Data» button, which did not open.'),

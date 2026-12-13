@@ -83,27 +83,39 @@
     const dh = new Date(hoy + 'T12:00:00');
     s.addText(`${MESES[dh.getMonth()]} ${ordinal(dh.getDate())}, ${dh.getFullYear()}`, { x: 0.1, y: 6.95, w: 4, h: 0.4, fontFace: 'Calibri', fontSize: 14, color: '000000', isTextBox: true });
 
+    // v0.15.12: secciones elegidas por el usuario (sin lista = todas). La numeración se ajusta a lo elegido.
+    const SEL = Array.isArray(D.secciones) ? new Set(D.secciones) : null, inc = k => !SEL || SEL.has(k);
+    const GRUPOS = [['kpi', 'Safety KPI´s', 'Safety KPI’s', ['kpis']], ['inc', 'Safety Incidents', 'Safety incidents', ['anual', 'mensual', 'faAnio', 'faYtd', 'pdAnio', 'pdYtd']],
+      ['inv', 'Incidents Investigation', 'Incidents investigation', ['ps']], ['ps', 'Problem solving status', 'Problem solving status', ['incidentes']], ['next', 'Next Steps', 'Next steps', ['next']]];
+    const num = {}; let nGrupo = 0; GRUPOS.forEach(x => { if (x[3].some(inc)) num[x[0]] = ++nGrupo; });
+    const titG = k => `${num[k]}. ${GRUPOS.find(x => x[0] === k)[1]}`;
+    const lbl = anios.map(String), prev = anio - 1;
+    const cerrada = a => a.estatus === 'Cerrada' || Number(a.avance) >= 100;
     // ─── 2. Agenda ────────────────────────────────────────────────
     const porArea = {}; delMes.forEach(e => { const a = area(e.area); (porArea[a] = porArea[a] || []).push(e); });
     const areasMes = ordenar(Object.fromEntries(Object.entries(porArea).map(([k, v]) => [k, v.length])));
+    if (inc('agenda')) {
     s = pptx.addSlide({ masterName: 'KT_PORTADA' });
     s.addText('【Agenda】', { x: 0.4, y: 0.25, w: 6, h: 0.6, fontFace: 'Arial', fontSize: 28, color: '595959', isTextBox: true });
-    const ag = [{ t: 'I.   Safety Report', n: 0, b: true }, { t: '1.  Safety KPI’s', n: 1 }, { t: '2.  Safety incidents', n: 1 }, { t: '3.  Incidents investigation', n: 1 }, { t: '4.  Problem solving status', n: 1 }];
-    areasMes.forEach((a, i) => {
-      ag.push({ t: `4.${i + 1} ${a}`, n: 2 });
+    const ag = [{ t: 'I.   Safety Report', n: 0, b: true }].concat(GRUPOS.filter(x => num[x[0]] && x[0] !== 'next' && (x[0] !== 'ps')).map(x => ({ t: `${num[x[0]]}.  ${x[2]}`, n: 1 })));
+    if (num.ps) ag.push({ t: `${num.ps}.  ${GRUPOS[3][2]}`, n: 1 });
+    if (num.ps) areasMes.forEach((a, i) => {
+      ag.push({ t: `${num.ps}.${i + 1} ${a}`, n: 2 });
       const c = contar(porArea[a], e => CLS_EN[e._c] || e.clasificacion || 'Other');
       ordenar(c).forEach(k => { const uno = porArea[a].filter(e => (CLS_EN[e._c] || e.clasificacion) === k); ag.push({ t: `${c[k]} ${k}${uno.length === 1 && uno[0].desc ? ' [' + cortar(uno[0].desc, 45) + ']' : ''}`, n: 3 }); });
     });
-    ag.push({ t: '5.  Next steps', n: 1 });
+    if (num.next) ag.push({ t: `${num.next}.  Next steps`, n: 1 });
     const fz = Math.max(10, Math.min(18, 18 - (ag.length - 16) * 0.45));
     const col2 = ag.length > 30, mitad = Math.ceil(ag.length / 2);
     [col2 ? ag.slice(0, mitad) : ag].concat(col2 ? [ag.slice(mitad)] : []).forEach((grupo, gi) => {
       s.addText(grupo.map((x, i) => ({ text: x.t, options: { bold: !!x.b, bullet: x.n === 3 ? { indent: 14 } : false, indentLevel: x.n === 3 ? 3 : x.n, breakLine: i < grupo.length - 1, paraSpaceAfter: 2 } })),
         { x: col2 ? 1.0 + gi * 6.1 : 3.2, y: 1.0, w: col2 ? 5.9 : 9.2, h: 6.2, fontFace: 'Arial', fontSize: col2 ? Math.max(10, fz) : fz, color: '404040', valign: 'top', isTextBox: true });
     });
+    }
 
     // ─── 3. KPIs por área ─────────────────────────────────────────
-    seccion('1. Safety KPI´s');
+    if (inc('kpis')) {
+    seccion(titG('kpi'));
     s = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(s, 'Safety KPI´s per Area');
     const clsMes = ['fa', 'mr', 'lt', 'nm', 'pd'].filter(c => cuenta(delMes, c));
     const areasH = areasMes.slice().reverse();
@@ -146,14 +158,16 @@
     const ley = [['No Incident', COL.ok], ['Near Miss', 'CCFFFF'], ['Property Damage', COL.pd], ['First Aid', COL.fa], ['Medical restriction', COL.mr], ['Lost Time Incident', 'FF0000']];
     ley.forEach(([t, c], i) => { s.addText(t, { x: 9.5, y: 5.05 + i * 0.3, w: 1.9, h: 0.28, fontFace: 'Calibri', fontSize: 11, bold: true, color: '000000', isTextBox: true, margin: 0 });
       s.addShape(pptx.shapes.RECTANGLE, { x: 11.55, y: 5.1 + i * 0.3, w: 0.18, h: 0.18, fill: { color: c }, line: { color: '000000', width: 0.5 } }); });
+    }
 
     // ─── 4. Comparativo anual ─────────────────────────────────────
-    seccion('2. Safety Incidents');
+    if (num.inc) seccion(titG('inc'));
+    if (inc('anual')) {
     s = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(s, 'Safety Incidents', anios.join(' vs '));
     const serAnual = ['fa', 'mr', 'lt', 'pd'].filter(c => anios.some(a => cuenta(delAnio(a), c)) || c !== 'mr');
     const totAnio = a => serAnual.reduce((x, c) => x + cuenta(delAnio(a), c), 0);
     const por100 = a => { const h = headcount(a); return h ? Math.round(totAnio(a) / h * 1000) / 10 : 0; };
-    const lbl = anios.map(String);
+    
     s.addChart([
       { type: pptx.charts.BAR, data: serAnual.map(c => ({ name: CLS_EN[c], labels: lbl, values: anios.map(a => cuenta(delAnio(a), c)) })), options: { barGrouping: 'stacked', chartColors: serAnual.map(c => COL[c]) } },
       { type: pptx.charts.LINE, data: [{ name: 'Incidents per 100 employees', labels: lbl, values: anios.map(por100) }], options: { chartColors: ['FF0000'], secondaryValAxis: true, secondaryCatAxis: true, lineSize: 2, lineDataSymbolSize: 7 } }
@@ -163,13 +177,15 @@
     s.addTable([[{ text: 'Year', options: { bold: true } }, { text: 'Total', options: { bold: true } }, { text: 'Headcount', options: { bold: true } }, { text: 'Per 100', options: { bold: true } }]]
       .concat(anios.map(a => [String(a) + (a === anio ? ` (Jan~${M3})` : ''), String(totAnio(a)), headcount(a) ? String(headcount(a)) : '—', headcount(a) ? String(por100(a)) : '—'])),
       { x: 9.2, y: 1.25, w: 3.85, colW: [1.35, 0.7, 1.0, 0.8], rowH: 0.3, fontFace: 'Calibri', fontSize: 11, color: '111827', fill: { color: 'FFFFFF' }, border: { type: 'solid', pt: 0.5, color: 'A6B4C8' }, align: 'center' });
-    const prev = anio - 1, P = mismoPeriodo(prev), A = mismoPeriodo(anio);
+    const P = mismoPeriodo(prev), A = mismoPeriodo(anio);
     const ins = [['Incidents (no near miss)', l => serAnual.reduce((x, c) => x + cuenta(l, c), 0)], ['First aid', l => cuenta(l, 'fa')], ['Property damage', l => cuenta(l, 'pd')], ['Lost time', l => cuenta(l, 'lt')]]
       .map(([t, f]) => { const a = f(A), b = f(P), p = pct(a, b); return { text: `${flecha(a, b)} ${t}: ${a} vs ${b}${p == null ? '' : ` (${p > 0 ? '+' : ''}${p} %)`}`, options: { color: a > b ? 'C00000' : a < b ? '15803D' : '334155', bullet: false, breakLine: true } }; });
     s.addText([{ text: `${anio} vs ${prev} · Jan ~ ${M3}`, options: { bold: true, breakLine: true, color: '1F2937' } }].concat(ins),
       { x: 9.2, y: 1.25 + 0.3 * (anios.length + 1) + 0.35, w: 3.85, h: 2.6, fontFace: 'Calibri', fontSize: 13, valign: 'top', isTextBox: true, paraSpaceAfter: 4 });
+    }
 
     // ─── 5. Por mes (año anterior vs año del reporte) ─────────────
+    if (inc('mensual')) {
     s = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(s, 'Safety Incidents', '[Per months]');
     const serMes = ['fa', 'mr', 'lt', 'pd'].filter(c => c !== 'mr' && c !== 'lt' || [prev, anio].some(a => cuenta(mismoPeriodo(a), c)));
     const etq = [], vals = serMes.map(() => []);
@@ -188,6 +204,7 @@
     }).filter(Boolean);
     if (lineas.length) s.addText([].concat(...lineas), { x: 9.5, y: 1.3, w: 3.6, h: 5.6, fontFace: 'Calibri', fontSize: 13, valign: 'top', isTextBox: true, paraSpaceAfter: 8 });
     else sinDatos(s, 9.5, 2, 3.6, 1.5, `No incidents in ${MES}`);
+    }
 
     // ─── 6–9. First aid y Property damage ─────────────────────────
     const porAnioYTop = (c, titulo, campo, mapa, n) => {
@@ -224,16 +241,17 @@
             dataLabelPosition: 'bestFit', dataLabelColor: '111827', dataLabelFontSize: 11, chartColors: ['5B9BD5', '70AD47', 'ED7D31', 'A5A5A5', 'FFC000', '4472C4', 'C55A11', '7030A0', '264478', '9E480E'] }));
       });
     };
-    porAnioYTop('fa', 'Overall First Aid', 'tipoLesion', LES_EN, 3);
-    yTDArea('fa', 'First Aid', [['Category', e => tr(LES_EN, e.tipoLesion || '')], ['Part of body affected', e => { const g = grupos(e); return g.length ? g.map(x => tr(PARTE_EN, x)) : ['Not specified']; }]]);
-    porAnioYTop('pd', 'Overall Property Damage', 'tipoEvento', EVT_EN, 5);
-    yTDArea('pd', 'Property Damage', [['Category', e => tr(EVT_EN, e.tipoEvento || '')]]);
+    if (inc('faAnio')) porAnioYTop('fa', 'Overall First Aid', 'tipoLesion', LES_EN, 3);
+    if (inc('faYtd')) yTDArea('fa', 'First Aid', [['Category', e => tr(LES_EN, e.tipoLesion || '')], ['Part of body affected', e => { const g = grupos(e); return g.length ? g.map(x => tr(PARTE_EN, x)) : ['Not specified']; }]]);
+    if (inc('pdAnio')) porAnioYTop('pd', 'Overall Property Damage', 'tipoEvento', EVT_EN, 5);
+    if (inc('pdYtd')) yTDArea('pd', 'Property Damage', [['Category', e => tr(EVT_EN, e.tipoEvento || '')]]);
 
     // ─── 10. Status de problem solving ────────────────────────────
-    seccion('3. Incidents Investigation');
+    if (inc('ps')) {
+    seccion(titG('inv'));
     s = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(s, `Status Problem Solving Jan ~ ${M3} ${anio}`);
     const EST = ['Root cause and CMS investigation', 'Due date extended', 'CMS on going'], ESTC = ['7030A0', 'FFC000', '00B0F0'];
-    const cerrada = a => a.estatus === 'Cerrada' || Number(a.avance) >= 100;
+    
     const abiertos = (D.det.problemSolving || []).filter(e => e.estatus !== 'Cerrado' && (!(e.acciones || []).length || e.acciones.some(a => !cerrada(a)))).map(e => {
       const ab = (e.acciones || []).filter(a => !cerrada(a));
       const st = ab.some(a => a.extendida) ? 1 : ab.some(a => Number(a.avance) > 0 || a.cms === '2') ? 2 : 0;
@@ -250,12 +268,14 @@
         Object.assign({}, ejes, { x: 5.8, y: 4.05, w: 7.2, h: 3.1, barDir: 'col', barGrouping: 'stacked', chartColors: estUsados.map(i => ESTC[i]), showTitle: true, title: 'Area PS Status', titleFontSize: 13, showLegend: true, legendPos: 'b', showValue: true, dataLabelPosition: 'ctr', valAxisHidden: true, valGridLine: { style: 'none' } }));
       nota(s, `${abiertos.length} open problem solving items of ${(D.det.problemSolving || []).length} incidents registered Jan ~ ${M3} ${anio}.`, 0.4, 5.75, 5.0, 0.9, { fontSize: 12, color: '475569' });
     } else sinDatos(s, 0.5, 2.2, 12.3, 2, `All problem solving items Jan ~ ${M3} ${anio} are closed`);
+    }
 
     // ─── 11. Problem solving por área e incidente ─────────────────
-    seccion('4. Problem solving status');
+    if (inc('incidentes')) {
+    seccion(titG('ps'));
     const det = D.det.eventos || [];
     areasMes.forEach((a, ai) => {
-      seccion(`4.${ai + 1} ${a}`);
+      seccion(`${num.ps}.${ai + 1} ${a}`);
       det.filter(e => area(e.area) === a).sort((x, y) => (x.fecha + x.hora).localeCompare(y.fecha + y.hora)).forEach(e => {
         const c = CLS[e.clasificacion] || '', que = bi(e.queOcurrio), titulo = cortar(que || `${CLS_EN[c] || e.clasificacion} ${e.folio}`, 70);
         const sl = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(sl, titulo);
@@ -284,17 +304,25 @@
           border: { type: 'solid', pt: 0.5, color: 'A6B4C8' }, valign: 'middle', autoPage: true, autoPageRepeatHeader: true, autoPageSlideStartY: 1.0, margin: [0.12, 0.08, 0.12, 0.08] });
       });
     });
+    }
 
     // ─── 12. Next steps y cierre ──────────────────────────────────
-    seccion('5. Next Steps');
+    if (inc('next')) {
+    seccion(titG('next'));
     s = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(s, 'Next steps');
+    }
+    if (inc('cierre')) {
     s = pptx.addSlide({ masterName: 'KT_PORTADA' });
     if (IMG.safety) s.addImage({ data: IMG.safety, x: 0.7, y: 2.0, w: 2.6, h: 2.6, altText: 'Safety first' });
     s.addText([{ text: 'Thank you.', options: { fontSize: 54, breakLine: true } }, { text: '¡Muchas Gracias!', options: { fontSize: 32, breakLine: true } }, { text: '引き続きご支援よろしくお願いいたします', options: { fontSize: 22 } }],
       { x: 3.8, y: 1.6, w: 8.6, h: 4.2, fontFace: 'Arial', color: '000000', align: 'center', valign: 'middle', isTextBox: true, paraSpaceAfter: 10 });
+    }
     return pptx;
   }
 
-  root.KRM = { construir, VERSION: '0.15.11', MESES };
+  const SECCIONES = [['agenda', 'Agenda'], ['kpis', 'Safety KPI´s per Area (KPIs, Safety Cross y totales)'], ['anual', 'Comparativo anual (años y por cada 100 empleados)'], ['mensual', 'Incidentes por mes (año anterior vs actual)'],
+    ['faAnio', 'Overall First Aid (por año y top 3)'], ['faYtd', 'First Aid Ene–mes (área, categoría y parte del cuerpo)'], ['pdAnio', 'Overall Property Damage (por año y top 5)'], ['pdYtd', 'Property Damage Ene–mes (área y categoría)'],
+    ['ps', 'Status Problem Solving'], ['incidentes', 'Diapositivas por incidente (descripción y contramedidas)'], ['next', 'Next steps'], ['cierre', 'Thank you (cierre)']];
+  root.KRM = { construir, VERSION: '0.15.12', MESES, SECCIONES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.KRM;
 })(typeof window !== 'undefined' ? window : globalThis);

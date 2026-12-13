@@ -87,7 +87,14 @@
     { id: 'tasa', t: 'Tasa por cada 100 personas', en: 'Rate per 100 people', esp: 'tasa', type: 'line', d: 'Incidentes del mes entre la plantilla del mes, por 100.' }
   ];
 
-  const CSS = `.kbd{--b:#DDE5EF;--n:#0B1730;color:#172033}
+  const CSS = `.kcs-tip{position:fixed;z-index:10050;left:-9999px;top:0;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .12s ease;background:rgba(11,23,48,.97);color:#E2E8F0;border-radius:12px;padding:12px 14px;max-width:340px;min-width:180px;font:12.5px/1.45 Inter,system-ui,sans-serif;box-shadow:0 14px 34px rgba(2,6,23,.32)}
+  .kcs-tip .kt-t{color:#fff;font-weight:700;font-size:13.5px;margin-bottom:6px}.kcs-tip .kt-l{display:flex;gap:7px;align-items:flex-start;margin:2px 0}.kcs-tip .kt-l i{flex:0 0 10px;height:10px;border-radius:50%;margin-top:4px}
+  .kcs-tip .kt-s{height:7px}.kcs-tip .kt-h{color:#fff;font-weight:600;margin-top:2px}.kcs-tip .kt-b{padding-left:10px;color:#CBD5E1}.kcs-tip .kt-f{margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.16);color:#CBD5E1;font-weight:600;font-size:11.5px}
+  .kcs-tip.hoja{left:8px!important;right:8px;top:auto!important;bottom:8px;max-width:none;max-height:46vh;overflow:hidden}
+  .kbd .b-fchip{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;padding:3px 4px 3px 10px;border-radius:999px;background:#EEF4FF;color:#1D4ED8;font-size:.72rem;font-weight:600}
+  .kbd .b-fchip button{border:0;background:#DBE7FF;color:#1D4ED8;border-radius:999px;width:20px;height:20px;cursor:pointer;font-size:11px;line-height:1}
+  .kbd .b-gear.on{background:#EEF4FF;border-color:#93C5FD;color:#1D4ED8}
+  .kbd{--b:#DDE5EF;--n:#0B1730;color:#172033}
   .kbd .b-hero{background:linear-gradient(135deg,#0B1730,#1E3A8A);color:#fff;border-radius:18px;padding:20px 22px;display:grid;gap:14px}
   .kbd .b-hero h2{margin:0;font-size:1.3rem} .kbd .b-hero p{margin:0;color:#CBD5E1;font-size:.86rem}
   .kbd .b-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
@@ -173,7 +180,7 @@
 
   /* ═════════ Personalizar gráfica (KCS): estilo, armado de Chart.js y panel lateral ═════════
      Lo usan el Board de incidentes y el módulo Indicadores (pestañas Indicadores y Tablero). */
-  const ESTILO_BASE = { palette: 'original', colors: {}, labels: true, grid: true, legend: 'auto', gradient: false, radius: 4, thick: 80, line: 2.5, point: 3, smooth: true, fill: 20, border: 2, cutout: 58, font: 'md', height: 300, titulo: '' };
+  const ESTILO_BASE = { palette: 'original', colors: {}, labels: true, grid: true, legend: 'auto', gradient: false, radius: 4, thick: 80, line: 2.5, point: 3, smooth: true, fill: 20, border: 2, cutout: 58, font: 'md', height: 300, titulo: '', d3: false };
   function estiloDe(guardado, defecto) {
     const st = Object.assign({}, ESTILO_BASE, defecto || {}, guardado || {});
     st.palette = PAL_ANT[st.palette] || (PALETAS[st.palette] ? st.palette : 'original');   // compatibilidad con la 0.11.0
@@ -190,12 +197,75 @@
     const radial = ['doughnut', 'pie', 'polarArea'].includes(ch.config.type), apil = ch.options.scales && ch.options.scales.x && ch.options.scales.x.stacked;
     ch.data.datasets.forEach((ds, di) => { const meta = ch.getDatasetMeta(di); if (meta.hidden || ds._sinValor || ds.type === 'line' && ch.config.type === 'bar') return;
       meta.data.forEach((el, i) => { const v = ds.data[i]; if (!v) return;
-        if (radial) { const p = el.tooltipPosition(); ctx.fillStyle = '#fff'; ctx.fillText(v, p.x, p.y); return; }
+        if (radial) { const p = el.tooltipPosition(), g = ch.$k3d; ctx.fillStyle = '#fff'; ctx.fillText(v, g ? g.cx + (p.x - g.cx) * g.s : p.x, g ? g.cyN + (p.y - g.cy) * g.s * g.k : p.y); return; }
         if (ch.config.type === 'radar') return;
         const hor = ch.options.indexAxis === 'y';
         if (apil && ch.config.type === 'bar') { if (v < 2) return; const p = el.tooltipPosition(); ctx.fillStyle = '#fff'; ctx.fillText(v, hor ? (el.x + el.base) / 2 : p.x, hor ? p.y : (el.y + el.base) / 2); return; }
         ctx.fillStyle = op.color || '#334155'; if (hor) { ctx.textAlign = 'left'; ctx.fillText(v, el.x + 5, el.y); ctx.textAlign = 'center'; } else ctx.fillText(v, el.x, el.y - 9); }); });
     ctx.restore(); } };
+  /* v0.15.12: pastel y dona en 3D reales. Se inclina solo el dibujo de las rebanadas (no el lienzo):
+     la leyenda queda nítida, se dibuja el canto con sombra y el cursor sigue coincidiendo con cada rebanada. */
+  const oscurecer = (c, f) => { const m = /^#([0-9a-f]{6})/i.exec(String(c || '')); if (!m) return 'rgba(15,23,42,.35)'; const n = parseInt(m[1], 16);
+    return `rgb(${Math.round((n >> 16 & 255) * f)},${Math.round((n >> 8 & 255) * f)},${Math.round((n & 255) * f)})`; };
+  const efecto3D = { id: 'kbd3d',
+    beforeDatasetsDraw(ch) {
+      ch.$k3d = null; const o = ch.options.plugins.kbd3d; if (!o || !o.on || !['pie', 'doughnut'].includes(ch.config.type)) return;
+      const arcs = ch.getDatasetMeta(0).data || []; if (!arcs.length) return;
+      const ca = ch.chartArea, R = arcs[0].outerRadius || 1, k = 0.56, prof = Math.max(10, Math.min(30, R * 0.2));
+      const s = Math.min(1.55, ca.width / (2 * R + 8), (ca.height - prof - 6) / (2 * R * k));
+      const cx = arcs[0].x, cy = arcs[0].y, cyN = ca.top + (ca.height - (2 * R * s * k + prof)) / 2 + R * s * k;
+      const g = ch.$k3d = { cx, cy, cyN, s, k, prof }, ctx = ch.ctx;
+      ctx.save();
+      ctx.fillStyle = 'rgba(15,23,42,.10)'; ctx.beginPath(); ctx.ellipse(cx, cyN + prof + 5, R * s * 1.02, R * s * k * 1.02, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(cx, cyN); ctx.scale(s, s * k); ctx.translate(-cx, -cy);
+      const ds = ch.data.datasets[0], cols = Array.isArray(ds.backgroundColor) ? ds.backgroundColor : arcs.map(() => ds.backgroundColor);
+      for (let d = prof; d >= 1; d -= 1) {
+        const off = d / (s * k);
+        arcs.forEach((a, i) => { if (!a || a.circumference === 0 || ch.getDataVisibility && !ch.getDataVisibility(i)) return;
+          const p = a.getProps(['x', 'y', 'startAngle', 'endAngle', 'innerRadius', 'outerRadius']);
+          ctx.beginPath(); ctx.arc(p.x, p.y + off, p.outerRadius, p.startAngle, p.endAngle);
+          if (p.innerRadius > 0) ctx.arc(p.x, p.y + off, p.innerRadius, p.endAngle, p.startAngle, true); else ctx.lineTo(p.x, p.y + off);
+          ctx.closePath(); ctx.fillStyle = oscurecer(cols[i % cols.length], d === prof ? 0.55 : 0.72); ctx.fill(); });
+      }
+    },
+    afterDatasetsDraw(ch) { if (ch.$k3d) ch.ctx.restore(); },
+    beforeEvent(ch, args) { const g = ch.$k3d, e = args.event; if (!g || !e || e.x == null) return; e.x = g.cx + (e.x - g.cx) / g.s; e.y = g.cy + (e.y - g.cyN) / (g.s * g.k); } };
+  const usa3D = st => !!(st && st.d3) || !!root.KCS_3D;
+
+  /* v0.15.12: la ventana con el detalle se muestra FUERA de la tarjeta de la gráfica (a la derecha o a la izquierda),
+     para que no tape la gráfica. Si no hay espacio a los lados, va en la mitad de la tarjeta contraria al cursor;
+     en el celular, como hoja en la parte de abajo. La usan todas las gráficas y el plano. */
+  function tipEl() { cssKCS(); let t = document.getElementById('kcs-tip');
+    if (!t) { t = document.createElement('div'); t.id = 'kcs-tip'; t.className = 'kcs-tip no-i18n'; t.setAttribute('role', 'tooltip'); document.body.appendChild(t);
+      const ocultar = () => tipOcultar(); window.addEventListener('scroll', ocultar, true); window.addEventListener('resize', ocultar);
+      document.addEventListener('touchstart', ev => { if (!(ev.target && ev.target.closest && ev.target.closest('canvas,[data-zl]'))) ocultar(); }, { passive: true }); }
+    return t; }
+  function tipOcultar() { const t = document.getElementById('kcs-tip'); if (t) { t.style.opacity = '0'; t.style.visibility = 'hidden'; } }
+  function tipMostrar(ancla, html, y, x) {
+    const t = tipEl(); t.innerHTML = html;
+    const card = (ancla.closest && ancla.closest('.b-sec,[data-kg],.card,.box')) || ancla, r = card.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, m = 12;
+    if (W <= 640) { t.classList.add('hoja'); t.style.visibility = 'visible'; t.style.opacity = '1'; return; }
+    t.classList.remove('hoja'); t.style.left = '-9999px'; t.style.top = '0px';
+    const w = t.offsetWidth, h = t.offsetHeight; let left;
+    if (W - r.right >= w + m * 2) left = r.right + m;
+    else if (r.left >= w + m * 2) left = r.left - w - m;
+    else left = x < r.left + r.width / 2 ? Math.max(m, r.right - w - m) : Math.max(m, r.left + m);
+    t.style.left = Math.min(left, W - w - m) + 'px'; t.style.top = Math.max(m, Math.min(H - h - m, y - h / 2)) + 'px';
+    t.style.visibility = 'visible'; t.style.opacity = '1';
+  }
+  function tipExterno(ctx) {
+    const ch = ctx.chart, tp = ctx.tooltip;
+    if (!tp || tp.opacity === 0 || !(tp.body || []).length) { tipOcultar(); return; }
+    let h = (tp.title || []).filter(Boolean).length ? `<div class="kt-t">${esc(tp.title.join(' '))}</div>` : '';
+    h += (tp.body || []).map((b, i) => { const c = (tp.labelColors || [])[i] || {}, col = [c.backgroundColor, c.borderColor].find(x => typeof x === 'string') || '#94A3B8';
+      return `<div class="kt-l"><i style="background:${esc(col)}"></i><span>${esc(b.lines.join(' ').trim())}</span></div>`; }).join('');
+    h += (tp.afterBody || []).map(l => !String(l).trim() ? '<div class="kt-s"></div>' : /^\s+•/.test(l) ? `<div class="kt-b">${esc(String(l).trim())}</div>` : `<div class="kt-h">${esc(l)}</div>`).join('');
+    const pie = (tp.footer || []).filter(Boolean); if (pie.length) h += `<div class="kt-f">${esc(pie.join(' '))}</div>`;
+    const rc = ch.canvas.getBoundingClientRect(), g = ch.$k3d;
+    const cy = g ? g.cyN + (tp.caretY - g.cy) * g.s * g.k : tp.caretY, cx = g ? g.cx + (tp.caretX - g.cx) * g.s : tp.caretX;
+    tipMostrar(ch.canvas, h, rc.top + cy, rc.left + cx);
+  }
+
   // Aplica el estilo elegido (cuadrícula, leyenda, texto, degradado) a la configuración de Chart.js
   function aplicarEstilo(cfg, st, fam, canvas) {
     const o = cfg.options, sc = o.scales || {};
@@ -208,6 +278,8 @@
     lg.labels = Object.assign({}, lg.labels, { font: { size: FUENTES[st.font] || 12 }, boxWidth: 14 });
     o.plugins.legend = lg;
     o.plugins.kbdValores = { on: st.labels, size: (FUENTES[st.font] || 12) - 1 };
+    o.plugins.kbd3d = { on: usa3D(st) };
+    if (usa3D(st) && ['pie', 'doughnut'].includes(cfg.type)) cfg.data.datasets.forEach(d => { d.clip = false; d.hoverOffset = 6; });
     if (st.gradient && canvas) {
       const ctx = canvas.getContext('2d'), h = canvas.parentNode.clientHeight || 300, w = canvas.parentNode.clientWidth || 500;
       cfg.data.datasets.forEach(ds => { if (ds.type === 'line' || cfg.type === 'line' || cfg.type === 'radar' || typeof ds.backgroundColor !== 'string' && !Array.isArray(ds.backgroundColor)) return;
@@ -230,7 +302,7 @@
     const pct = (a, b) => b ? (Math.round(a / b * 1000) / 10) + ' %' : '—';
     cfg.options.interaction = multi ? { mode: 'index', intersect: false, axis: cfg.options.indexAxis === 'y' ? 'y' : 'x' } : { mode: 'nearest', intersect: true };
     cfg.options.plugins.tooltip = Object.assign({}, cfg.options.plugins.tooltip, {
-      enabled: true, backgroundColor: 'rgba(11,23,48,.96)', titleColor: '#fff', bodyColor: '#E2E8F0', footerColor: '#CBD5E1',
+      enabled: false, external: tipExterno, backgroundColor: 'rgba(11,23,48,.96)', titleColor: '#fff', bodyColor: '#E2E8F0', footerColor: '#CBD5E1',
       titleFont: { size: 13, weight: '700' }, bodyFont: { size: 12 }, footerFont: { size: 11, weight: '600' }, padding: 12, boxPadding: 5, cornerRadius: 10, caretSize: 7,
       usePointStyle: true, maxWidth: 340,
       filter: it => !it.dataset._sinValor && (num(it.raw) !== 0 || it.dataset.yAxisID === 'y1' || !multi),
@@ -300,7 +372,7 @@
     aplicarEstilo(cfg, st, fam, canvas);
     tooltipRico(cfg, { en: EN, detalle: spec.detalle });
     if (spec.colorTexto) { cfg.options.color = spec.colorTexto; Object.values(cfg.options.scales || {}).forEach(x => { x.ticks = Object.assign({}, x.ticks, { color: spec.colorTexto }); }); cfg.options.plugins.kbdValores.color = spec.colorTexto; }
-    cfg.plugins = [valores];
+    cfg.plugins = [efecto3D, valores];
     return { chart: new root.Chart(canvas, cfg), items };
   }
   function descargar(canvas, nombre) {
@@ -338,6 +410,7 @@
     if (isLine) e += rng(T('Grosor de línea', 'Line width'), 'line', 1, 7, st.line, 'px') + rng(T('Tamaño de punto', 'Point size'), 'point', 0, 9, st.point, 'px');
     if (['line', 'area', 'pareto'].includes(st.type)) e += tog(T('Curvas suaves', 'Smooth curves'), 'smooth', st.smooth);
     if (st.type === 'area' || fam === 'radar') e += rng(T('Opacidad del relleno', 'Fill opacity'), 'fill', 2, 70, st.fill, '%');
+    if (st.type === 'pie' || st.type === 'doughnut') e += tog(T('Efecto 3D', '3D effect'), 'd3', st.d3);
     if (fam === 'radial') e += rng(T('Grosor del borde', 'Border width'), 'border', 0, 8, st.border, 'px');
     if (st.type === 'doughnut') e += rng(T('Hueco de la dona', 'Donut hole'), 'cutout', 20, 85, st.cutout, '%');
     e += selc(T('Tamaño de texto', 'Text size'), 'font', [['sm', 'Pequeño', 'Small'], ['md', 'Normal', 'Normal'], ['lg', 'Grande', 'Large']], st.font);
@@ -386,8 +459,16 @@
     if (!S.cfg.charts) S.cfg.charts = {}; if (!S.cfg.ocultas) S.cfg.ocultas = []; if (!S.cfg.propias) S.cfg.propias = []; if (!S.cfg.orden) S.cfg.orden = [];
     const anios = [...new Set(EV.map(e => e.fecha.slice(0, 4)))].sort();
     if (S.f.anio && !anios.includes(S.f.anio)) S.f.anio = anios[anios.length - 1] || '';
-    const filtrar = (lista, sinAnio) => lista.filter(e => (sinAnio || !S.f.anio || e.fecha.startsWith(S.f.anio)) && (!S.f.area || e.area === S.f.area) && (!S.f.turnoNum || e.turnoNum === S.f.turnoNum)
-      && (!S.f.grupo || e.turno === S.f.grupo) && (!S.f.clasificacion || e.clasificacion === S.f.clasificacion));
+    const filtrarCon = (lista, f, sinAnio) => lista.filter(e => (sinAnio || !f.anio || e.fecha.startsWith(f.anio)) && (!f.area || e.area === f.area) && (!f.turnoNum || e.turnoNum === f.turnoNum)
+      && (!f.grupo || e.turno === f.grupo) && (!f.clasificacion || e.clasificacion === f.clasificacion));
+    const filtrar = (lista, sinAnio) => filtrarCon(lista, S.f, sinAnio);
+    /* v0.15.12: filtro propio por gráfica. Cada campo vacío sigue al menú de arriba; «*» = todos.
+       Quien edita el board lo guarda para todos; los demás lo usan mientras ven la pantalla. */
+    const FK = ['anio', 'area', 'turnoNum', 'grupo', 'clasificacion'];
+    if (!S.tmpF) S.tmpF = {};
+    const filtroPropio = s => { const x = opts.puedeEditar ? (S.cfg.filtros || {})[s.id] : S.tmpF[s.id]; return x && FK.some(k => x[k]) ? x : null; };
+    const efectivo = s => { const f = Object.assign({}, S.f), p = filtroPropio(s); if (p) FK.forEach(k => { if (p[k] === '*') f[k] = ''; else if (p[k]) f[k] = p[k]; }); return f; };
+    const listaDe = s => { const f = efectivo(s); return s.todosAnios ? filtrarCon(EV, f, true) : filtrarCon(EV, f); };
     const todas = () => SECCIONES.concat(S.cfg.propias.map(p => Object.assign({ propia: true }, p)));
     const seccionesOrden = () => { const t = todas(), ids = t.map(s => s.id); const o = S.cfg.orden.filter(id => ids.includes(id)).concat(ids.filter(id => !S.cfg.orden.includes(id))); return o.map(id => t.find(s => s.id === id)); };
     const visibles = () => seccionesOrden().filter(s => !S.cfg.ocultas.includes(s.id));
@@ -463,20 +544,20 @@
       cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false, animation: { duration: 300 }, layout: { padding: { top: 18, right: type === 'hbar' ? 28 : 8 } } }, cfg.options);
       aplicarEstilo(cfg, st, fam, canvas);
       tooltipRico(cfg, { en: EN, detalle: i => detalleCategoria(s, lista, c.labels[i]) });
-      cfg.plugins = [valores];
+      cfg.plugins = [efecto3D, valores];
       if (opts.puedeEditar && opts.editarEventos) { cfg.options.onClick = (ev, els) => { if (els && els.length) editorDatos(s, c.labels[els[0].index]); };
         cfg.options.onHover = (ev, els) => { if (ev.native && ev.native.target) ev.native.target.style.cursor = els && els.length ? 'pointer' : 'default'; }; }
       const ch = new root.Chart(canvas, cfg); host.__kbdCharts.push(ch); return ch;
     }
 
     // ---------- secciones especiales ----------
-    function resumen(lista) {
+    function resumen(lista, fs) {
       const n = k => lista.filter(e => e.clasificacion === k).length, les = lista.filter(e => LESION[e.clasificacion]).length;
       const actos = lista.filter(e => e.acto === 'Acto').length, conAc = lista.filter(e => e.acto).length;
       const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
       const ult = EV.filter(e => e.clasificacion === 'Lesión' || e.diasPerdidos > 0).map(e => e.fecha).sort().pop();
       const dias = ult ? Math.max(0, Math.round((hoy - new Date(ult + 'T12:00:00')) / 864e5)) : '—';
-      const pl = data.plantilla || {}, y = S.f.anio, meses = y ? Object.keys(pl).filter(k => k.startsWith(y + '-')) : [];
+      const pl = data.plantilla || {}, y = (fs || S.f).anio, meses = y ? Object.keys(pl).filter(k => k.startsWith(y + '-')) : [];
       const prom = meses.length ? meses.reduce((a, k) => a + pl[k], 0) / meses.length : (pl[y] || 0);
       const tasa = prom ? (lista.length / prom * 100).toFixed(1) : '—';
       const k = [[lista.length, T('Incidentes', 'Incidents')], [les, T('Lesiones con atención', 'Injuries with treatment')], [n('Lesión'), T('Con tiempo perdido', 'Lost time')], [n('Daño a la propiedad'), T('Daños a la propiedad', 'Property damage')],
@@ -490,10 +571,10 @@
       return `<div style="overflow-x:auto"><table class="b-heat"><thead><tr><th></th>${horas.map(h => `<th>${String(h).padStart(2, '0')}</th>`).join('')}</tr></thead><tbody>${DIAS.map((d, i) => `<tr><th style="text-align:left">${esc(tt(d).slice(0, 3))}</th>${horas.map(h => { const v = M[i + '-' + h] || 0, a = v / max;
         return `<td title="${esc(tt(d))} ${h}–${h + 2} h: ${v}" style="background:${v ? `rgba(220,38,38,${(0.12 + a * 0.78).toFixed(2)})` : '#F1F5F9'};color:${a > .5 ? '#fff' : '#334155'}">${v || ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
-    function tasa(canvas, s) {
+    function tasa(canvas, s, fs) {
       if (!root.Chart) return;
-      const lista = filtrar(EV, true), pl = data.plantilla || {}, st = estilo(s), pal = PALETAS[st.palette];
-      const ys = S.f.anio ? [S.f.anio] : anios.slice(-3); const labels = MESES.map(tt);
+      fs = fs || S.f; const lista = filtrarCon(EV, fs, true), pl = data.plantilla || {}, st = estilo(s), pal = PALETAS[st.palette];
+      const ys = fs.anio ? [fs.anio] : anios.slice(-3); const labels = MESES.map(tt);
       const type = ['line', 'area', 'stepped', 'bar'].includes(st.type) ? st.type : 'line';
       const items = ys.map((y, i) => ({ k: y, name: y, color: st.colors[y] || pal[i % pal.length] })); ULTIMO[s.id] = items;
       const ds = ys.map((y, i) => ({ label: y, data: MESES.map((_, m) => { const k = y + '-' + String(m + 1).padStart(2, '0'), p = pl[k] || pl[y]; const n = lista.filter(e => e.fecha.startsWith(k)).length; return p ? Math.round(n / p * 1000) / 10 : null; }),
@@ -527,26 +608,65 @@
       b('pres').onclick = () => presentar(0);
       if (opts.puedeEditar) { b('secs').onclick = menuSecciones; b('nueva').onclick = () => editorPropia(null); b('pl').onclick = editorPlantilla; }
       host.querySelectorAll('[data-gear]').forEach(g => g.onclick = () => studio(g.dataset.gear));
+      enlazarFiltros(host);
       host.querySelectorAll('[data-datos]').forEach(g => g.onclick = () => { const sx = todas().find(x => x.id === g.dataset.datos); if (sx) editorDatos(sx, null); });
       if (ST.id) { const el = host.querySelector(`[data-sec="${CSS_ESC(ST.id)}"]`); if (el) el.classList.add('st-target'); host.classList.add('st-open'); }
     }
     const nombre = s => (S.cfg.charts[s.id] && S.cfg.charts[s.id].titulo) || (EN && s.en ? s.en : s.t);
+    const textoFiltro = fp => FK.filter(k => fp[k]).map(k => fp[k] === '*' ? (k === 'anio' ? T('todos los años', 'all years') : T('todos', 'all') + ' (' + ({ area: T('área', 'area'), turnoNum: T('turno', 'shift'), grupo: T('grupo', 'group'), clasificacion: T('clasificación', 'classification') })[k] + ')')
+      : k === 'turnoNum' ? tt(fp[k] === '1' ? '1.er turno' : '2.º turno') : tt(fp[k])).join(' · ');
+    function guardarFiltro(id, f) {
+      const limpio = {}; FK.forEach(k => { if (f && f[k]) limpio[k] = f[k]; });
+      const vacio = !Object.keys(limpio).length;
+      if (opts.puedeEditar) { S.cfg.filtros = Object.assign({}, S.cfg.filtros || {}); if (vacio) delete S.cfg.filtros[id]; else S.cfg.filtros[id] = limpio; guardar(); }
+      else { if (vacio) delete S.tmpF[id]; else S.tmpF[id] = limpio; }
+      refrescarSeccion(id);
+    }
+    function editorFiltro(id) {
+      const s = todas().find(x => x.id === id); if (!s) return;
+      const fp = filtroPropio(s) || {};
+      const glob = k => S.f[k] ? (k === 'turnoNum' ? tt(S.f[k] === '1' ? '1.er turno' : '2.º turno') : tt(S.f[k])) : T('Todos', 'All');
+      const ops = { anio: anios.slice().reverse().map(a => [a, a]), area: opcionesFiltro('area', EV).map(a => [a, tt(a)]), turnoNum: [['1', tt('1.er turno')], ['2', tt('2.º turno')]],
+        grupo: opcionesFiltro('grupo', EV).map(a => [a, tt(a)]), clasificacion: opcionesFiltro('clasificacion', EV).map(a => [a, tt(a)]) };
+      const nom = { anio: T('Año', 'Year'), area: T('Área', 'Area'), turnoNum: T('Turno', 'Shift'), grupo: T('Grupo', 'Group'), clasificacion: T('Clasificación', 'Classification') };
+      const campo = k => `<label style="display:flex;flex-direction:column;gap:4px;font-size:.78rem;font-weight:600;color:#475569">${esc(nom[k])}<select data-fp="${k}" style="font:inherit;font-weight:500;border:1px solid #DDE5EF;border-radius:10px;padding:8px 10px;background:#fff">
+          <option value="">${esc(T('Igual que el menú de arriba', 'Same as the top menu'))} (${esc(glob(k))})</option><option value="*" ${fp[k] === '*' ? 'selected' : ''}>${esc(T('Todos', 'All'))}</option>
+          ${ops[k].map(o => `<option value="${esc(o[0])}" ${fp[k] === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+      const btn = 'font:inherit;border:1px solid #DDE5EF;border-radius:10px;padding:8px 12px;background:#fff;cursor:pointer';
+      modal(`<h3>⛃ ${esc(T('Filtro de la gráfica', 'Chart filter'))}: ${esc(nombre(s))}</h3>
+        <p style="font-size:.8rem;color:#64748B;margin:0 0 10px">${esc(opts.puedeEditar ? T('Solo afecta a esta gráfica. Lo que dejes en «Igual que el menú de arriba» sigue al filtro general. Se guarda para todo el equipo.', 'Only affects this chart. Fields left on «Same as the top menu» follow the general filter. Saved for the whole team.')
+          : T('Solo afecta a esta gráfica mientras estás en esta pantalla. Lo que dejes en «Igual que el menú de arriba» sigue al filtro general.', 'Only affects this chart while you are on this screen. Fields left on «Same as the top menu» follow the general filter.'))}</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">${FK.map(campo).join('')}</div>
+        <div class="row" style="justify-content:flex-end;margin-top:14px;gap:8px;display:flex;flex-wrap:wrap"><button type="button" data-x="quitar" style="${btn}">${esc(T('Quitar filtro propio', 'Remove own filter'))}</button><button type="button" data-x="no" style="${btn}">${esc(T('Cancelar', 'Cancel'))}</button><button type="button" data-x="ok" style="${btn};background:#2463EB;border-color:#2463EB;color:#fff;font-weight:600">${esc(T('Aplicar', 'Apply'))}</button></div>`,
+        m => {
+          m.querySelector('[data-x="no"]').onclick = () => m.remove();
+          m.querySelector('[data-x="quitar"]').onclick = () => { m.remove(); guardarFiltro(id, null); };
+          m.querySelector('[data-x="ok"]').onclick = () => { const f = {}; m.querySelectorAll('[data-fp]').forEach(x => { f[x.dataset.fp] = x.value; }); m.remove(); guardarFiltro(id, f); };
+        });
+    }
+    function enlazarFiltros(box) {
+      box.querySelectorAll('[data-filtro]').forEach(b => b.onclick = () => editorFiltro(b.dataset.filtro));
+      box.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => guardarFiltro(b.dataset.fx, null));
+    }
     function seccionHTML(s, i, pres) {
       const full = s.esp === 'resumen' || s.esp === 'cuerpo' || s.esp === 'calor' || s.id === 'linea' || s.id === 'tendencia';
       const gear = opts.puedeEditar && s.esp !== 'resumen' && s.esp !== 'calor' && !pres ? `<button class="b-gear" type="button" data-gear="${esc(s.id)}" title="${esc(T('Personalizar gráfica', 'Customize chart'))}">⚙<span class="gl"> ${esc(T('Personalizar', 'Customize'))}</span></button>` : '';
       const datosBtn = opts.puedeEditar && opts.editarEventos && !pres && s.esp !== 'tasa' ? `<button class="b-gear" type="button" data-datos="${esc(s.id)}" title="${esc(T('Ver y corregir los incidentes de esta gráfica', 'View and correct the incidents of this chart'))}">✎<span class="gl"> ${esc(T('Editar datos', 'Edit data'))}</span></button>` : '';
-      const st = estilo(s);
+      const st = estilo(s), fp = filtroPropio(s);
+      const filtroBtn = pres ? '' : `<button class="b-gear ${fp ? 'on' : ''}" type="button" data-filtro="${esc(s.id)}" title="${esc(T('Filtrar solo esta gráfica', 'Filter only this chart'))}">⛃<span class="gl"> ${esc(T('Filtro', 'Filter'))}</span></button>`;
+      const chip = fp ? `<p class="b-fchip">${esc(T('Filtro propio', 'Own filter'))}: ${esc(textoFiltro(fp))}${pres ? '' : `<button type="button" data-fx="${esc(s.id)}" title="${esc(T('Quitar filtro propio', 'Remove own filter'))}">✕</button>`}</p>` : '';
       const cuerpo = s.esp === 'cuerpo' ? `<div class="b-body"><div data-cuerpo></div><div class="b-cv" style="height:${pres ? 'calc(100vh - 220px)' : st.height + 'px'}"><canvas></canvas></div></div>`
         : s.esp === 'resumen' || s.esp === 'calor' ? `<div data-esp="${s.esp}"></div>` : `<div class="b-cv" style="height:${pres ? 'calc(100vh - 220px)' : st.height + 'px'}"><canvas></canvas></div>`;
-      return `<section class="b-sec ${full ? 'full' : ''}" id="kbd-${esc(s.id)}" data-sec="${esc(s.id)}"><div class="b-sh"><div><h3><small>${i + 1}</small>${esc(nombre(s))}</h3>${s.d || s.desc ? `<p>${esc(s.d || s.desc)}${s.soloLesion ? '' : ''}</p>` : ''}</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${datosBtn}${gear}</div></div>${cuerpo}</section>`;
+      return `<section class="b-sec ${full ? 'full' : ''}" id="kbd-${esc(s.id)}" data-sec="${esc(s.id)}"><div class="b-sh"><div><h3><small>${i + 1}</small>${esc(nombre(s))}</h3>${s.d || s.desc ? `<p>${esc(s.d || s.desc)}${s.soloLesion ? '' : ''}</p>` : ''}${chip}</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${filtroBtn}${datosBtn}${gear}</div></div>${cuerpo}</section>`;
     }
     function dibujarSecciones(box, secs, lista) {
       secs.forEach(s => {
         const el = box.querySelector(`[data-sec="${CSS_ESC(s.id)}"]`); if (!el) return;
-        const base = s.todosAnios ? filtrar(EV, true) : lista, l = s.soloLesion || s.esp === 'cuerpo' ? base.filter(e => LESION[e.clasificacion]) : base;
-        if (s.esp === 'resumen') { el.querySelector('[data-esp]').innerHTML = resumen(lista); return; }
-        if (s.esp === 'calor') { el.querySelector('[data-esp]').innerHTML = calor(lista); return; }
-        if (s.esp === 'tasa') { tasa(el.querySelector('canvas'), s); return; }
+        const fs = efectivo(s), propia = !!filtroPropio(s), lf = propia ? filtrarCon(EV, fs) : lista;
+        const base = s.todosAnios ? filtrarCon(EV, fs, true) : lf, l = s.soloLesion || s.esp === 'cuerpo' ? base.filter(e => LESION[e.clasificacion]) : base;
+        if (s.esp === 'resumen') { el.querySelector('[data-esp]').innerHTML = resumen(lf, fs); return; }
+        if (s.esp === 'calor') { el.querySelector('[data-esp]').innerHTML = calor(lf); return; }
+        if (s.esp === 'tasa') { tasa(el.querySelector('canvas'), s, fs); return; }
         if (s.esp === 'cuerpo') {
           const z = {}; l.forEach(e => e._zonas.forEach(k => z[k] = (z[k] || 0) + 1));
           const c = el.querySelector('[data-cuerpo]'); c.innerHTML = KF && KF.cuerpoSVG ? KF.cuerpoSVG([], z, false) : '';
@@ -587,6 +707,7 @@
       if (ST.id === id) nuevo.classList.add('st-target');
       const g = nuevo.querySelector('[data-gear]'); if (g) g.onclick = () => studio(id);
       const gd = nuevo.querySelector('[data-datos]'); if (gd) gd.onclick = () => editorDatos(s, null);
+      enlazarFiltros(nuevo);
       dibujarSecciones(host, [s], filtrar(EV));
       const a = host.querySelector(`[data-go="${CSS_ESC(id)}"]`); if (a) a.innerHTML = `<b>${i + 1}</b>${esc(nombre(s))}`;
     }
@@ -628,7 +749,7 @@
     const GRUPOS = ['Cabeza y cara', 'Cuello', 'Hombro', 'Tórax y espalda', 'Abdomen y cadera', 'Brazo y codo', 'Mano y dedos', 'Pierna y rodilla', 'Pie y tobillo'];
     const STOPS = ['NA', 'A', 'B', 'C', 'D', 'E', 'F', 'α1', 'α2', 'α'];
     function editorDatos(s, categoria) {
-      const base = (s.todosAnios ? filtrar(EV, true) : filtrar(EV)).filter(e => !(s.soloLesion || s.esp === 'cuerpo') || LESION[e.clasificacion]);
+      const base = listaDe(s).filter(e => !(s.soloLesion || s.esp === 'cuerpo') || LESION[e.clasificacion]);
       const D = DIMS[s.dim];
       const enCat = e => categoria == null || /^(Resto|Rest) \(\d+\)$/.test(categoria) || (D ? (D.multi ? D.multi(e) : [D.v(e)]).includes(categoria) : true);
       const lista = base.filter(enCat).sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -727,6 +848,6 @@
     pintar();
     return { refrescar: pintar };
   }
-  root.KBD = { render, VERSION: '0.15.11', SECCIONES, DIMS };
-  root.KCS = { estilo: estiloDe, construir, panel, cerrarPanel, descargar, boton: BOTON, css: cssKCS, TIPOS: TIPOS.map(t => t[0]) };
+  root.KBD = { render, VERSION: '0.15.12', SECCIONES, DIMS };
+  root.KCS = { estilo: estiloDe, construir, panel, cerrarPanel, descargar, boton: BOTON, css: cssKCS, tipMostrar, tipOcultar, TIPOS: TIPOS.map(t => t[0]) };
 })(typeof window !== 'undefined' ? window : this);
