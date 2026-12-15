@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.12';
+window.FRONT_VERSION = '0.15.13';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -210,14 +210,14 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
-<script src="xlsx-fill.js?v=0.15.12" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.12" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.12" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.12" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.12" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.12" charset="utf-8"></script>
-<script src="board.js?v=0.15.12" charset="utf-8"></script>
-<script src="reporte-mensual.js?v=0.15.12" charset="utf-8"></script>
+<script src="xlsx-fill.js?v=0.15.13" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.15.13" charset="utf-8"></script>
+<script src="formatos.js?v=0.15.13" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.15.13" charset="utf-8"></script>
+<script src="tablero.js?v=0.15.13" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.15.13" charset="utf-8"></script>
+<script src="board.js?v=0.15.13" charset="utf-8"></script>
+<script src="reporte-mensual.js?v=0.15.13" charset="utf-8"></script>
 </head>
 <body>
 
@@ -233,6 +233,7 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
   <button class="sb-btn" id="nav-analisis" type="button" onclick="showView('analisis')"><i class="fas fa-clipboard-check"></i>JSA y JRA</button>
   <button class="sb-btn" id="nav-eventos" type="button" onclick="showView('eventos')"><i class="fas fa-bullhorn"></i>Comunicados y alertas</button>
   <div class="sb-section">Control</div>
+  <button class="sb-btn" id="nav-hiyari" type="button" onclick="showView('hiyari')" style="display:none"><i class="fas fa-triangle-exclamation"></i>Hiyari Hatto</button>
   <button class="sb-btn" id="nav-personal" type="button" onclick="showView('personal')" style="display:none"><i class="fas fa-user-shield"></i>Personal e incidentes</button>
   <button class="sb-btn" id="nav-kpi" type="button" onclick="showView('kpi')"><i class="fas fa-chart-column"></i>Indicadores</button>
   <div class="sb-section" id="sec-contr">Contratistas</div>
@@ -270,6 +271,7 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
     <input id="log-pwd" type="password" class="inp" autocomplete="current-password" placeholder="••••••••" style="margin-bottom:10px" onkeydown="if(event.key==='Enter')login()">
     <div id="log-err" class="err-box" style="display:none;margin-bottom:10px"></div>
     <button class="btn-p" id="btn-login" type="button" onclick="login()" style="width:100%"><i class="fas fa-right-to-bracket" style="margin-right:8px"></i>Ingresar</button>
+    <a href="hiyari.html" class="btn-g" style="width:100%;margin-top:10px;display:flex;justify-content:center;align-items:center;text-decoration:none;background:#FFF8D6;border-color:#F5D547;color:#5B4A00"><i class="fas fa-triangle-exclamation" style="margin-right:8px"></i>Reportar Hiyari Hatto (sin usuario)</a>
     <p class="help" style="text-align:center;margin-top:14px">¿Olvidaste tu contraseña? Pide a Safety que la reinicie.</p>
     <button type="button" class="btn-g" style="width:100%;margin-top:12px" onclick="showView('publico')">Regresar</button>
   </div>
@@ -334,6 +336,7 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 <div id="view-eventos" class="view"><div class="page fade" id="eventos-body"></div></div>
 <div id="view-kpi" class="view"><div class="page fade" id="kpi-body"></div></div>
 <div id="view-personal" class="view"><div class="page fade" id="personal-body"></div></div>
+<div id="view-hiyari" class="view"><div class="page fade" id="hiyari-body"></div></div>
 <div id="view-mcontr" class="view"><div class="page fade" id="mcontr-body" style="max-width:1400px"></div></div>
 <div id="view-contratistas" class="view"><div class="page fade" id="contratistas-body"></div></div>
 <div id="view-cursos" class="view"><div class="page fade" id="cursos-body"></div></div>
@@ -575,7 +578,7 @@ function roleCanView(v){
   if(v==='contratistas') return esCap() || esSafety() || perm('verTodo');
   if(v==='cursos') return esCap() || esSafety() || perm('verTodo') || puedeAdministrar() || (SESSION && SESSION.user && SESSION.user.rol==='admin');
   if(v==='mcontr') return veMatrizContr();
-  if(v==='personal') return puedePersonal();
+  if(v==='personal' || v==='hiyari') return puedePersonal();
   return ['home','matriz','analisis','eventos','kpi','editor'].includes(v);
 }
 
@@ -587,6 +590,7 @@ function configureRoleUI(){
   $('nav-cursos').style.display = (esCap()||esSafety()||perm('verTodo')||puedeAdministrar()||(SESSION&&SESSION.user&&SESSION.user.rol==='admin')) ? '' : 'none';
   $('nav-mcontr').style.display = veMatrizContr() ? '' : 'none';
   $('nav-personal').style.display = puedePersonal() ? '' : 'none';
+  $('nav-hiyari').style.display = puedePersonal() ? '' : 'none';
   $('sec-contr').style.display = (esCap()||esSafety()||perm('verTodo')||veMatrizContr()) ? '' : 'none';
   if(soloIngles()){ LANG='en'; $('lang-switch').style.display='none'; }
   else $('lang-switch').style.display='flex';
@@ -606,6 +610,7 @@ const MODULOS = [
   {v:'matriz', ico:'fa-table-cells', color:'#2463EB', bg:'#EEF4FF', titulo:'Matriz de riesgos', texto:'Peligros, evaluación y contramedidas acordadas por el equipo de Safety, con un solo criterio.'},
   {v:'analisis', ico:'fa-clipboard-check', color:'#12805C', bg:'#ECFDF5', titulo:'JSA y JRA', texto:'Análisis de riesgo que se llena desde la matriz y genera el formato oficial para firma.'},
   {v:'eventos', ico:'fa-bullhorn', color:'#D97706', bg:'#FFFBEB', titulo:'Comunicados y alertas', texto:'Comunicados de incidentes y alertas de actos inseguros, listos para imprimir.'},
+  {v:'hiyari', ico:'fa-triangle-exclamation', color:'#A16207', bg:'#FEFCE8', titulo:'Hiyari Hatto', texto:'Propuestas de los empleados (sin usuario), seguimiento de Safety y dashboard con tablas dinámicas.'},
   {v:'personal', ico:'fa-user-shield', color:'#B45309', bg:'#FFFBEB', titulo:'Personal e incidentes', texto:'Lista de personal y registro confidencial de las personas que han tenido incidentes o alertas.'},
   {v:'kpi', ico:'fa-chart-column', color:'#7C3AED', bg:'#F5F3FF', titulo:'Indicadores', texto:'Gráficas de eventos por mes, área y tipo, y el plano de la planta.'},
   {v:'mcontr', ico:'fa-address-book', color:'#0369A1', bg:'#F0F9FF', titulo:'Matriz de contratistas', texto:'Perfil de cada empresa y trabajador: cursos, exámenes, DC-3, credencial azul y JSA.'},
@@ -637,6 +642,7 @@ function showView(v){
   if(v==='eventos') cargarEventos();
   if(v==='kpi') cargarKPI();
   if(v==='personal') cargarPersonalVista();
+  if(v==='hiyari') cargarHiyari();
   if(v==='contratistas') cargarContratistas();
   if(v==='mcontr') cargarMatrizContr();
   if(v==='cursos') cargarCursos();
@@ -1587,7 +1593,7 @@ function abrirMenuPPTX(){
   const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
   const previo = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
   // v0.15.12: el usuario elige qué secciones del reporte y qué gráficas del dashboard van en la presentación
-  let selRM = null; try{ selRM = JSON.parse(localStorage.getItem('kt-rm-secs')||'null'); }catch(e){}
+  let selRM = null, conocidasRM = []; try{ selRM = JSON.parse(localStorage.getItem('kt-rm-secs')||'null'); conocidasRM = JSON.parse(localStorage.getItem('kt-rm-known')||'[]'); }catch(e){}
   const secs = (window.KRM && KRM.SECCIONES) || [];
   const chk = (grp, v, t, on) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff;cursor:pointer;font-size:.84rem"><input type="checkbox" data-${grp}="${esc(v)}" ${on?'checked':''} style="margin-top:3px"><span>${esc(t)}</span></label>`;
   const graf = canvasDashboard();
@@ -1596,7 +1602,7 @@ function abrirMenuPPTX(){
     `<div class="box" style="margin-bottom:12px"><div class="sec-title" style="margin-top:0">${esc(L('Reporte mensual de Safety','Monthly Safety Report'))}</div>
       <p class="help">${esc(L('Presentación en inglés con el formato del reporte mensual. Las gráficas son editables en PowerPoint; las fotos y «Next steps» se agregan a mano. La portada siempre se incluye.','English presentation in the monthly report format. Charts are editable in PowerPoint; photos and «Next steps» are added by hand. The cover is always included.'))}</p>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 6px"><b style="font-size:.85rem">${esc(L('Diapositivas que se incluyen','Slides to include'))}</b>${todo('rm')}</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px">${secs.map(x=>chk('rm', x[0], x[1], !selRM || selRM.includes(x[0]))).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px">${secs.map(x=>chk('rm', x[0], x[1], !selRM || selRM.includes(x[0]) || (conocidasRM.length ? !conocidasRM.includes(x[0]) : x[0]==='hiyari'))).join('')}</div>
       <div class="toolbar" style="gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px"><div style="margin:0"><label class="lbl">${esc(L('Mes del reporte','Report month'))}</label><input class="inp" type="month" id="rm-mes" value="${previo}" max="${new Date().toISOString().slice(0,7)}"></div>
       <button class="btn-p" type="button" id="rm-btn" onclick="generarReporteMensual()"><i class="fas fa-file-powerpoint" style="margin-right:6px"></i>${esc(L('Generar reporte mensual','Generate monthly report'))}</button></div></div>
     <div class="box"><div class="sec-title" style="margin-top:0">${esc(L('Gráficas del dashboard','Dashboard charts'))}</div>
@@ -1624,7 +1630,7 @@ async function generarReporteMensual(){
   const v = val('rm-mes'); if(!/^\d{4}-\d{2}$/.test(v)){ toast(L('Elige el mes del reporte.','Choose the report month.'),'err'); return; }
   if(!window.KRM){ toast(L('Falta reporte-mensual.js: súbelo a GitHub junto con index.html.','reporte-mensual.js is missing: upload it to GitHub with index.html.'),'err'); return; }
   const secciones = [...document.querySelectorAll('[data-rm]')].filter(x=>x.checked).map(x=>x.dataset.rm);
-  try{ localStorage.setItem('kt-rm-secs', JSON.stringify(secciones)); }catch(e){}
+  try{ localStorage.setItem('kt-rm-secs', JSON.stringify(secciones)); localStorage.setItem('kt-rm-known', JSON.stringify(((window.KRM&&KRM.SECCIONES)||[]).map(x=>x[0]))); }catch(e){}
   const [anio, mes] = v.split('-'), btn = $('rm-btn'); if(btn){ btn.disabled = true; btn.textContent = L('Preparando…','Preparing…'); }
   try{
     const [PptxCtor, board, det, fondo, ktmex, ktmexGrande, safety] = await Promise.all([cargarGeneradorPPTX(), api({action:'boardDatos', token:tok()}), api({action:'reporteMensualDatos', token:tok(), anio, mes}),
@@ -1721,6 +1727,198 @@ async function guardarPersonaDesdeEv(i){
   EVF.personas[i] = Object.assign({}, EVF.personas[i], {numeroEmpleado:p.numeroEmpleado, nombre:p.nombre, departamento:p.departamento, puesto:p.puesto, enLista:true});
   const dl=$('dl-personal'); if(dl) dl.innerHTML=(PERS||[]).filter(x=>x.activo!==false).map(x=>`<option value="${esc(x.numeroEmpleado)}" label="${esc(x.nombre)}">`).join('');
   pintarPersonasEv();
+}
+
+/* ═══ v0.15.13 · Hiyari Hatto (SGS-FO-010) ═══
+   Los empleados envían propuestas desde hiyari.html (público, sin usuario). Aquí Safety da seguimiento:
+   bandeja, dashboard con tablas dinámicas y códigos QR por zona. */
+let HH = {tab:'bandeja', regs:[], f:{estatus:'abiertos', dep:'', clas:'', anio:'', q:''}, d:{anio:String(new Date().getFullYear()), dep:''}, piv:{filas:'departamento', cols:'estatus', val:'n'}, charts:[]};
+const HH_EST_COL = {'Nuevo':'b-pend','En revisión':'b-info','Contramedida':'b-info','Cerrado':'b-done','No procede':'b-off'};
+const HH_CLAS_TXT = {A:'A · Muerte o incapacidad permanente', B:'B · Incapacidad temporal', C:'C · Tiempo perdido (continúa jornada)', D:'D · Sin parar / daño menor'};
+const zonaNom = z => { const x = ((window.KTLAYOUT&&KTLAYOUT.zonas)||[]).find(q=>Number(q.id)===Number(z)); return x ? x.n : ''; };
+const hhAbierto = h => !['Cerrado','No procede'].includes(h.estatus);
+const hhVencido = h => hhAbierto(h) && h.compromiso && h.compromiso < hoy();
+async function cargarHiyari(){
+  const b = $('hiyari-body'); if(!b) return;
+  b.innerHTML = cabecera('Hiyari Hatto', L('Propuestas de los empleados y su seguimiento.','Employee proposals and their follow-up.'), '') + `<p class="help">${esc(L('Cargando…','Loading…'))}</p>`;
+  const r = await api({action:'hhListar', token:tok()});
+  if(!r || !r.success){ b.innerHTML += `<p class="help">${esc((r&&r.error)||L('No se pudo cargar.','Could not load.'))}</p>`; return; }
+  HH.regs = r.registros || []; pintarHiyari();
+}
+function tabHiyari(t){ HH.tab = t; pintarHiyari(); }
+function pintarHiyari(){
+  const b = $('hiyari-body'); if(!b) return;
+  HH.charts.forEach(c=>{ try{ c.destroy(); }catch(e){} }); HH.charts = [];
+  const enlace = new URL('hiyari.html', location.href).href;
+  const acc = `<button class="btn-g btn-sm" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(enlace)}').then(()=>toast(L('Enlace copiado.','Link copied.')))"><i class="fas fa-link" style="margin-right:6px"></i>${esc(L('Copiar enlace público','Copy public link'))}</button>
+    <a class="btn-g btn-sm" href="hiyari.html" target="_blank" rel="noopener" style="text-decoration:none"><i class="fas fa-up-right-from-square" style="margin-right:6px"></i>${esc(L('Abrir formulario','Open form'))}</a>
+    <button class="btn-g btn-sm" type="button" onclick="cargarHiyari()"><i class="fas fa-rotate" style="margin-right:6px"></i>${esc(L('Actualizar','Refresh'))}</button>`;
+  const nuevos = HH.regs.filter(h=>h.estatus==='Nuevo').length;
+  b.innerHTML = cabecera('Hiyari Hatto', L('SGS-FO-010 · Los empleados proponen sin usuario; Safety da seguimiento.','SGS-FO-010 · Employees propose without a user; Safety follows up.'), acc)
+    + pestanas([['bandeja',L('Bandeja','Inbox')+(nuevos?` (${nuevos})`:''),'fa-inbox'],['dashboard',L('Dashboard y tablas dinámicas','Dashboard and pivot tables'),'fa-chart-column'],['qr',L('Códigos QR','QR codes'),'fa-qrcode']], HH.tab, 'tabHiyari')
+    + `<div id="hh-cuerpo"></div>`;
+  if(HH.tab==='bandeja') pintarBandejaHH(); else if(HH.tab==='dashboard') pintarDashHH(); else pintarQRHH();
+}
+const hhAnios = () => [...new Set(HH.regs.map(h=>String(h.creado).slice(0,4)))].filter(Boolean).sort().reverse();
+const hhDeps = () => [...new Set(HH.regs.map(h=>h.departamento).filter(Boolean))].sort();
+function pintarBandejaHH(){
+  const f = HH.f, q = normNomTxt(f.q);
+  const l = HH.regs.filter(h=>(f.estatus==='abiertos' ? hhAbierto(h) : f.estatus==='vencidos' ? hhVencido(h) : !f.estatus || h.estatus===f.estatus) && (!f.dep || h.departamento===f.dep)
+    && (!f.clas || (h.clasificacion||h.clasifPropuesta)===f.clas) && (!f.anio || String(h.creado).startsWith(f.anio))
+    && (!q || normNomTxt([h.folio,h.observacion,h.donde,zonaNom(h.zona),h.nombre,h.numeroEmpleado,h.responsable].join(' ')).includes(q)));
+  const opEst = [{v:'abiertos',t:L('Abiertos','Open')},{v:'vencidos',t:L('Vencidos','Overdue')},{v:'',t:L('Todos','All')}].concat(['Nuevo','En revisión','Contramedida','Cerrado','No procede'].map(x=>({v:x,t:x})));
+  const filas = l.slice(0,300).map(h=>{ const cl = h.clasificacion||h.clasifPropuesta;
+    return `<tr style="cursor:pointer" onclick="abrirHH('${esc(h.id)}')"><td><b>${esc(h.folio)}</b><div class="help" style="margin:0">${esc(String(h.creado).slice(0,10))}</div></td>
+      <td>${esc(h.departamento||'—')}</td><td>${esc(zonaNom(h.zona)||'')}${h.donde?`<div class="help" style="margin:0">${esc(h.donde)}</div>`:''}</td>
+      <td><span class="badge b-off">${esc(h.tipoObs)}</span><div style="max-width:340px;margin-top:4px">${esc(String(h.observacion||'').slice(0,140))}${String(h.observacion||'').length>140?'…':''}</div></td>
+      <td style="text-align:center">${cl?`<b title="${esc(HH_CLAS_TXT[cl]||'')}">${esc(cl)}</b>${h.clasificacion?'':`<div class="help" style="margin:0">${esc(L('propuesta','proposed'))}</div>`}`:'—'}</td>
+      <td><span class="badge ${HH_EST_COL[h.estatus]||'b-off'}">${esc(h.estatus)}</span></td>
+      <td>${h.compromiso?`<span style="color:${hhVencido(h)?'var(--danger)':'inherit'};font-weight:${hhVencido(h)?700:400}">${esc(h.compromiso)}</span>`:'—'}</td>
+      <td>${esc(h.nombre||'')}<div class="help" style="margin:0">${esc(h.numeroEmpleado)}</div></td></tr>`; }).join('');
+  $('hh-cuerpo').innerHTML = `<div class="toolbar" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      ${sel('hh-fe', opEst, f.estatus, undefined, 'onchange="HH.f.estatus=this.value;pintarBandejaHH()" style="width:auto"')}
+      ${sel('hh-fd', [{v:'',t:L('Todos los departamentos','All departments')}].concat(hhDeps().map(d=>({v:d,t:d}))), f.dep, undefined, 'onchange="HH.f.dep=this.value;pintarBandejaHH()" style="width:auto"')}
+      ${sel('hh-fc', [{v:'',t:L('Toda clasificación','Any classification')}].concat(['A','B','C','D'].map(x=>({v:x,t:HH_CLAS_TXT[x]}))), f.clas, undefined, 'onchange="HH.f.clas=this.value;pintarBandejaHH()" style="width:auto"')}
+      ${sel('hh-fa', [{v:'',t:L('Todos los años','All years')}].concat(hhAnios().map(a=>({v:a,t:a}))), f.anio, undefined, 'onchange="HH.f.anio=this.value;pintarBandejaHH()" style="width:auto"')}
+      <input class="inp" id="hh-q" style="max-width:280px" placeholder="${esc(L('Buscar folio, texto, lugar o persona','Search folio, text, place or person'))}" value="${esc(f.q)}" oninput="HH.f.q=this.value;pintarBandejaHH();const x=$('hh-q');x.focus();x.setSelectionRange(x.value.length,x.value.length)">
+      <span class="help" style="margin:0">${l.length} ${esc(L('registros','records'))}</span></div>
+    <div class="card" style="overflow:auto"><table class="tbl-kp"><thead><tr><th>Folio</th><th>${esc(L('Departamento','Department'))}</th><th>${esc(L('Dónde','Where'))}</th><th>${esc(L('Observación','Observation'))}</th><th>${esc(L('Clasif.','Class.'))}</th><th>${esc(L('Estatus','Status'))}</th><th>${esc(L('Compromiso','Due date'))}</th><th>${esc(L('Reporta','Reported by'))}</th></tr></thead>
+    <tbody>${filas||`<tr><td colspan="8" class="help">${esc(L('Sin registros con estos filtros.','No records with these filters.'))}</td></tr>`}</tbody></table></div>`;
+}
+function abrirHH(id){
+  const h = HH.regs.find(x=>x.id===id); if(!h) return;
+  const rv = h.revisado||{}, cl = h.clasificacion||'';
+  const chkRev = (k, t, conNombre) => `<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:#fff"><input type="checkbox" id="hh-rv-${k}" ${rv[k]?'checked':''}><b>${esc(t)}</b>
+    ${conNombre?`<input class="inp" id="hh-rvn-${k}" style="flex:1;min-width:140px;padding:6px 8px" placeholder="${esc(L('Quién revisó','Reviewed by'))}" value="${esc((rv[k]||{}).por||'')}">`:`<span class="help" style="margin:0">${esc(rv[k]?((rv[k].por||'')+' · '+(rv[k].f||'')):L('Se registra con tu usuario','Recorded with your user'))}</span>`}
+    ${conNombre&&rv[k]?`<span class="help" style="margin:0">${esc(rv[k].f||'')}</span>`:''}</label>`;
+  const info = [[L('Estatus del evento','Event status'), h.ocurrencia],[L('Reporta','Reported by'), `${h.nombre||'—'} · ${h.numeroEmpleado}${h.puesto?' · '+h.puesto:''}`],[L('Departamento','Department'), h.departamento],
+    [L('Puesto de trabajo','Workstation'), h.puestoTrabajo],[L('Dónde','Where'), [zonaNom(h.zona), h.donde].filter(Boolean).join(' · ')],[L('Tipo','Type'), h.tipoObs],
+    [L('Observación','Observation'), h.observacion],[L('Propuesta del empleado','Employee suggestion'), h.sugerencia],[L('Clasificación propuesta','Proposed classification'), h.clasifPropuesta?HH_CLAS_TXT[h.clasifPropuesta]:'']].filter(x=>String(x[1]||'').trim());
+  modal(1, `${h.folio} · ${String(h.creado).slice(0,10)}`, `<div class="grid-2" style="align-items:start">
+    <div><div class="box" style="margin:0 0 10px"><div class="sec-title" style="margin-top:0">${esc(L('Propuesta del empleado','Employee proposal'))}</div>
+      <dl style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:.86rem">${info.map(x=>`<dt style="color:var(--muted)">${esc(x[0])}</dt><dd style="margin:0;white-space:pre-wrap">${esc(x[1])}</dd>`).join('')}</dl>
+      <div id="hh-fotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div></div>
+      <div class="box" style="margin:0"><div class="sec-title" style="margin-top:0">${esc(L('Historial','History'))}</div>${(h.historial||[]).slice().reverse().map(x=>`<div class="help" style="margin:0 0 4px"><b>${esc(String(x.f||'').slice(0,16).replace('T',' '))}</b> · ${esc(x.por||'')}: ${esc(x.t||'')}</div>`).join('')}</div></div>
+    <div><div class="grid-2">${fld(L('Estatus','Status'), sel('hh-est', ['Nuevo','En revisión','Contramedida','Cerrado','No procede'].map(x=>({v:x,t:x})), h.estatus))}
+      ${fld(L('Clasificación (Safety)','Classification (Safety)'), sel('hh-cla', [{v:'',t:L('Sin asignar','Unassigned')}].concat(['A','B','C','D'].map(x=>({v:x,t:HH_CLAS_TXT[x]}))), cl))}</div>
+      <div class="grid-2">${fld(L('Tipo de observación','Observation type'), sel('hh-tipo', ['Acto inseguro','Condición insegura','Mejora'].map(x=>({v:x,t:x})), h.tipoObs))}
+      ${fld(L('Departamento','Department'), inp('hh-dep', h.departamento||'', 'list="hh-dl-dep"'))}<datalist id="hh-dl-dep">${hhDeps().map(d=>`<option value="${esc(d)}">`).join('')}</datalist></div>
+      ${fld(L('Contramedida','Countermeasure'), `<textarea class="inp" id="hh-cm" rows="3">${esc(h.contramedida||'')}</textarea>`)}
+      <div class="grid-2">${fld(L('Responsable','Owner'), inp('hh-resp', h.responsable||''))}${fld(L('Fecha compromiso','Due date'), `<input class="inp" type="date" id="hh-comp" value="${esc(h.compromiso||'')}">`)}</div>
+      ${fld(L('Comentarios del supervisor','Supervisor comments'), `<textarea class="inp" id="hh-csup" rows="2">${esc(h.comentarioSupervisor||'')}</textarea>`)}
+      ${fld(L('Comentarios del gerente de área','Area manager comments'), `<textarea class="inp" id="hh-cger" rows="2">${esc(h.comentarioGerente||'')}</textarea>`)}
+      <label class="lbl">${esc(L('Revisado','Reviewed'))}</label><div style="display:grid;gap:6px">${chkRev('meng','M / ENG',true)}${chkRev('gl','GL',true)}${chkRev('safety','Safety',false)}</div></div></div>`,
+    `<button class="btn-g" onclick="closeModal('m-gen')">${esc(L('Cerrar','Close'))}</button><button class="btn-p" onclick="guardarHH('${esc(h.id)}')">${esc(L('Guardar seguimiento','Save follow-up'))}</button>`);
+  (h.fotos||[]).forEach(async fid=>{ const r = await api({action:'archivoObtener', token:tok(), id:fid}); const box=$('hh-fotos'); if(r&&r.success&&box) box.insertAdjacentHTML('beforeend', `<a href="${r.dataUrl}" target="_blank" rel="noopener"><img src="${r.dataUrl}" alt="${esc(L('Foto','Photo'))}" style="width:110px;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--border)"></a>`); });
+}
+async function guardarHH(id){
+  const rev = {}; ['meng','gl','safety'].forEach(k=>{ if($('hh-rv-'+k).checked) rev[k] = k==='safety' ? true : {por: ($('hh-rvn-'+k)||{}).value||''}; });
+  const campos = {estatus:val('hh-est'), clasificacion:val('hh-cla'), tipoObs:val('hh-tipo'), departamento:val('hh-dep'), contramedida:val('hh-cm'), responsable:val('hh-resp'), compromiso:val('hh-comp'),
+    comentarioSupervisor:val('hh-csup'), comentarioGerente:val('hh-cger'), revisado:rev};
+  if(campos.estatus==='Contramedida' && !campos.contramedida.trim()){ toast(L('Escribe la contramedida.','Write the countermeasure.'),'err'); return; }
+  const r = await llamar({action:'hhActualizar', token:tok(), id, campos}, L('Seguimiento guardado.','Follow-up saved.'));
+  if(!r || !r.success) return;
+  if(r.registro){ const i = HH.regs.findIndex(x=>x.id===id); if(i>=0) HH.regs[i] = Object.assign({}, HH.regs[i], r.registro); }
+  closeModal('m-gen'); pintarHiyari();
+}
+// ── Dashboard y tablas dinámicas ──
+const HH_DIM = { departamento:[L('Departamento','Department'), h=>h.departamento||'—'], mes:[L('Mes','Month'), h=>String(h.creado).slice(0,7)], anio:[L('Año','Year'), h=>String(h.creado).slice(0,4)],
+  estatus:[L('Estatus','Status'), h=>h.estatus], clasificacion:[L('Clasificación','Classification'), h=>h.clasificacion||h.clasifPropuesta||L('Sin clasificar','Unclassified')],
+  tipo:[L('Tipo de observación','Observation type'), h=>h.tipoObs], ocurrencia:[L('Puede ocurrir / Ya ocurrió','Can happen / Happened'), h=>h.ocurrencia],
+  zona:[L('Zona','Zone'), h=>zonaNom(h.zona)||L('Sin zona','No zone')], responsable:[L('Responsable','Owner'), h=>h.responsable||L('Sin responsable','No owner')], vencido:[L('Vencimiento','Due status'), h=>hhVencido(h)?L('Vencido','Overdue'):hhAbierto(h)?L('En tiempo','On time'):L('Cerrado','Closed')] };
+const ORD_EST = ['Nuevo','En revisión','Contramedida','Cerrado','No procede'];
+function ordenarClaves(dim, ks, cnt){ if(dim==='mes'||dim==='anio'||dim==='clasificacion') return ks.sort(); if(dim==='estatus') return ks.sort((a,b)=>ORD_EST.indexOf(a)-ORD_EST.indexOf(b)); return ks.sort((a,b)=>(cnt[b]||0)-(cnt[a]||0)||a.localeCompare(b)); }
+function hhDashLista(){ return HH.regs.filter(h=>(!HH.d.anio || String(h.creado).startsWith(HH.d.anio)) && (!HH.d.dep || h.departamento===HH.d.dep)); }
+function pintarDashHH(){
+  const l = hhDashLista(), ab = l.filter(hhAbierto), ce = l.filter(h=>h.estatus==='Cerrado'), ven = l.filter(hhVencido);
+  const dias = ce.filter(h=>h.cierre).map(h=>(new Date(h.cierre+'T12:00:00')-new Date(String(h.creado).slice(0,10)+'T12:00:00'))/864e5).filter(x=>x>=0);
+  const prom = dias.length ? Math.round(dias.reduce((a,b)=>a+b,0)/dias.length*10)/10 : '—';
+  const part = new Set(l.map(h=>h.numeroEmpleado)).size;
+  const kpi = (v,t,c) => `<div class="card kpi" style="padding:14px"><div class="v" style="font-size:1.6rem;font-weight:800;color:${c||'inherit'}">${v}</div><div class="l help" style="margin:0">${esc(t)}</div></div>`;
+  const opDim = Object.keys(HH_DIM).map(k=>({v:k,t:HH_DIM[k][0]}));
+  $('hh-cuerpo').innerHTML = `<div class="toolbar" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      ${sel('hh-da', [{v:'',t:L('Todos los años','All years')}].concat(hhAnios().map(a=>({v:a,t:a}))), HH.d.anio, undefined, 'onchange="HH.d.anio=this.value;pintarHiyari()" style="width:auto"')}
+      ${sel('hh-dd', [{v:'',t:L('Todos los departamentos','All departments')}].concat(hhDeps().map(d=>({v:d,t:d}))), HH.d.dep, undefined, 'onchange="HH.d.dep=this.value;pintarHiyari()" style="width:auto"')}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
+      ${kpi(l.length, L('Propuestas recibidas','Proposals received'))}${kpi(ab.length, L('Abiertas','Open'), ab.length?'#B45309':'')}${kpi(ce.length, L('Cerradas','Closed'), '#15803D')}
+      ${kpi(l.length?Math.round(ce.length/l.length*100)+' %':'—', L('% de cierre','% closed'))}${kpi(ven.length, L('Vencidas','Overdue'), ven.length?'#C93636':'')}${kpi(prom, L('Días promedio para cerrar','Average days to close'))}${kpi(part, L('Empleados que reportaron','Employees who reported'))}</div>
+    <div class="grid-2" style="gap:12px">${['mes','departamento','clasificacion','tipo'].map(k=>`<div class="card" data-kg="hh-${k}" style="padding:16px"><h3 style="margin:0 0 8px;font-size:.98rem">${esc({mes:L('Propuestas por mes','Proposals per month'),departamento:L('Por departamento','By department'),clasificacion:L('Por clasificación','By classification'),tipo:L('Por tipo de observación','By observation type')}[k])}</h3><div style="height:260px"><canvas id="hh-ch-${k}"></canvas></div></div>`).join('')}</div>
+    <div class="card" style="margin-top:12px;padding:16px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:end">
+      <div><h3 style="margin:0;font-size:1.02rem">${esc(L('Tabla dinámica','Pivot table'))}</h3><p class="help" style="margin:2px 0 0">${esc(L('Elige qué va en filas y en columnas; se calcula con los filtros de arriba.','Choose rows and columns; it uses the filters above.'))}</p></div>
+      <div class="toolbar" style="gap:8px;flex-wrap:wrap;align-items:end">
+        <div><label class="lbl">${esc(L('Filas','Rows'))}</label>${sel('hh-pf', opDim, HH.piv.filas, undefined, 'onchange="HH.piv.filas=this.value;pintarPivoteHH()" style="width:auto"')}</div>
+        <div><label class="lbl">${esc(L('Columnas','Columns'))}</label>${sel('hh-pc', [{v:'',t:L('(ninguna)','(none)')}].concat(opDim), HH.piv.cols, undefined, 'onchange="HH.piv.cols=this.value;pintarPivoteHH()" style="width:auto"')}</div>
+        <div><label class="lbl">${esc(L('Mostrar','Show'))}</label>${sel('hh-pv', [{v:'n',t:L('Cantidad','Count')},{v:'pt',t:L('% del total','% of total')},{v:'pf',t:L('% de la fila','% of row')}], HH.piv.val, undefined, 'onchange="HH.piv.val=this.value;pintarPivoteHH()" style="width:auto"')}</div>
+        <button class="btn-g btn-sm" type="button" onclick="exportarPivoteHH()"><i class="fas fa-file-csv" style="margin-right:6px"></i>${esc(L('Exportar','Export'))}</button>
+        <button class="btn-g btn-sm" type="button" onclick="exportarHH()"><i class="fas fa-table" style="margin-right:6px"></i>${esc(L('Exportar registros','Export records'))}</button></div></div>
+      <div id="hh-piv" style="overflow:auto;margin-top:12px"></div></div>
+    <div class="card" style="margin-top:12px;padding:16px"><h3 style="margin:0 0 4px;font-size:1.02rem">${esc(L('Reconocimiento: quién más reporta','Recognition: top reporters'))}</h3><p class="help" style="margin:0 0 8px">${esc(L('Con los filtros de arriba. Cuenta todas las propuestas, incluidas las que no proceden.','With the filters above. Counts all proposals, including those that do not apply.'))}</p><div id="hh-top"></div></div>`;
+  // gráficas
+  const dibuja = (k, labels, series, tipo) => { const c = $('hh-ch-'+k); if(!c || !window.KCS) return; if(!labels.length){ c.parentNode.innerHTML = `<p class="help">${esc(L('Sin datos.','No data.'))}</p>`; return; }
+    const r = KCS.construir(c, {labels, series, en:LANG==='en', detalle:i=>{ const lab=labels[i], m=l.filter(h=>HH_DIM[k==='mes'?'mes':k][1](h)===lab); return [L('Abiertas: ','Open: ')+m.filter(hhAbierto).length+' · '+L('Cerradas: ','Closed: ')+m.filter(h=>h.estatus==='Cerrado').length].concat(m.slice(0,3).map(h=>'  • '+h.folio+' · '+String(h.observacion||'').slice(0,60))); }},
+      KCS.estilo({}, {type:tipo, height:260})); HH.charts.push(r.chart); };
+  const cuenta = (k) => { const c = {}; l.forEach(h=>{ const v = HH_DIM[k][1](h); c[v]=(c[v]||0)+1; }); return c; };
+  const meses = [...new Set(l.map(h=>String(h.creado).slice(0,7)))].sort();
+  dibuja('mes', meses, [{k:'ab', name:L('Abiertas','Open'), data:meses.map(m=>l.filter(h=>String(h.creado).startsWith(m)&&hhAbierto(h)).length), color:'#F59E0B'},{k:'ce', name:L('Cerradas / no procede','Closed / n.a.'), data:meses.map(m=>l.filter(h=>String(h.creado).startsWith(m)&&!hhAbierto(h)).length), color:'#16A34A'}], 'stacked');
+  ['departamento','clasificacion','tipo'].forEach(k=>{ const c = cuenta(k), ks = ordenarClaves(k, Object.keys(c), c); dibuja(k, ks, [{k:'n', name:L('Propuestas','Proposals'), data:ks.map(x=>c[x]), color:'#2463EB'}], k==='departamento'?'hbar':'doughnut'); });
+  pintarPivoteHH();
+  const top = {}; l.forEach(h=>{ const k=h.numeroEmpleado; top[k]=top[k]||{n:0,nombre:h.nombre,dep:h.departamento,cerr:0}; top[k].n++; if(h.estatus==='Cerrado') top[k].cerr++; });
+  const tk = Object.keys(top).sort((a,b)=>top[b].n-top[a].n).slice(0,10);
+  $('hh-top').innerHTML = tk.length ? `<table class="tbl-kp"><thead><tr><th>#</th><th>${esc(L('Nombre','Name'))}</th><th>${esc(L('No. empleado','Employee no.'))}</th><th>${esc(L('Departamento','Department'))}</th><th>${esc(L('Propuestas','Proposals'))}</th><th>${esc(L('Cerradas','Closed'))}</th></tr></thead><tbody>${tk.map((k,i)=>`<tr><td>${i+1}</td><td><b>${esc(top[k].nombre||'—')}</b></td><td>${esc(k)}</td><td>${esc(top[k].dep||'—')}</td><td style="text-align:center">${top[k].n}</td><td style="text-align:center">${top[k].cerr}</td></tr>`).join('')}</tbody></table>` : `<p class="help">${esc(L('Sin datos.','No data.'))}</p>`;
+}
+function calcPivoteHH(){
+  const l = hhDashLista(), F = HH.piv.filas, Cc = HH.piv.cols, M = {}, tf = {}, tc = {};
+  l.forEach(h=>{ const f = HH_DIM[F][1](h), c = Cc ? HH_DIM[Cc][1](h) : L('Total','Total'); M[f]=M[f]||{}; M[f][c]=(M[f][c]||0)+1; tf[f]=(tf[f]||0)+1; tc[c]=(tc[c]||0)+1; });
+  return {l, filas:ordenarClaves(F, Object.keys(tf), tf), cols:Cc ? ordenarClaves(Cc, Object.keys(tc), tc) : [L('Total','Total')], M, tf, tc, total:l.length};
+}
+function pintarPivoteHH(){
+  const box = $('hh-piv'); if(!box) return;
+  const P = calcPivoteHH(), v = HH.piv.val, max = Math.max(1, ...P.filas.map(f=>Math.max(...P.cols.map(c=>(P.M[f]||{})[c]||0))));
+  const fmt = (n, f) => v==='n' ? (n||'') : !n ? '' : (Math.round(n / (v==='pt' ? P.total : P.tf[f]) * 1000)/10)+' %';
+  if(!P.total){ box.innerHTML = `<p class="help">${esc(L('Sin datos con estos filtros.','No data with these filters.'))}</p>`; return; }
+  const conCols = !!HH.piv.cols;
+  box.innerHTML = `<table class="tbl-kp" style="min-width:100%"><thead><tr><th>${esc(HH_DIM[HH.piv.filas][0])}${conCols?' \\ '+esc(HH_DIM[HH.piv.cols][0]):''}</th>${conCols?P.cols.map(c=>`<th style="text-align:center">${esc(c)}</th>`).join(''):''}<th style="text-align:center">Total</th></tr></thead>
+    <tbody>${P.filas.map(f=>`<tr><td><b>${esc(f)}</b></td>${conCols?P.cols.map(c=>{ const n=(P.M[f]||{})[c]||0; return `<td style="text-align:center;background:${n?`rgba(36,99,235,${0.08+0.5*n/max})`:'transparent'};color:${n/max>0.65?'#fff':'inherit'};font-weight:${n?600:400}">${fmt(n,f)}</td>`; }).join(''):''}<td style="text-align:center;font-weight:700;background:#F1F5F9">${v==='pf'?'100 %':fmt(P.tf[f],f)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>Total</b></td>${conCols?P.cols.map(c=>`<td style="text-align:center;font-weight:700;background:#F1F5F9">${v==='n'?P.tc[c]:(Math.round(P.tc[c]/P.total*1000)/10)+' %'}</td>`).join(''):''}<td style="text-align:center;font-weight:800;background:#E2E8F0">${v==='n'?P.total:'100 %'}</td></tr></tfoot></table>`;
+}
+function exportarPivoteHH(){
+  const P = calcPivoteHH(), conCols = !!HH.piv.cols;
+  const filas = [[HH_DIM[HH.piv.filas][0]].concat(conCols?P.cols:[], ['Total'])].concat(P.filas.map(f=>[f].concat(conCols?P.cols.map(c=>(P.M[f]||{})[c]||0):[], [P.tf[f]])), [['Total'].concat(conCols?P.cols.map(c=>P.tc[c]):[], [P.total])]);
+  descargarCSV('Hiyari_Hatto_tabla_dinamica_'+hoy()+'.csv', filas);
+}
+function exportarHH(){
+  const filas = [['Folio','Fecha','Puede ocurrir/Ya ocurrio','Numero de empleado','Nombre','Departamento','Puesto de trabajo','Zona','Donde','Tipo','Observacion','Propuesta del empleado','Clasificacion propuesta','Clasificacion Safety','Estatus','Contramedida','Responsable','Compromiso','Cierre','Comentario supervisor','Comentario gerente','Revisado M/ENG','Revisado GL','Revisado Safety']];
+  hhDashLista().forEach(h=>{ const r=h.revisado||{}; filas.push([h.folio,String(h.creado).slice(0,10),h.ocurrencia,h.numeroEmpleado,h.nombre,h.departamento,h.puestoTrabajo,zonaNom(h.zona),h.donde,h.tipoObs,h.observacion,h.sugerencia,h.clasifPropuesta,h.clasificacion,h.estatus,h.contramedida,h.responsable,h.compromiso,h.cierre,h.comentarioSupervisor,h.comentarioGerente,(r.meng||{}).por||(r.meng?'Sí':''),(r.gl||{}).por||(r.gl?'Sí':''),(r.safety||{}).por||(r.safety?'Sí':'')]); });
+  descargarCSV('Hiyari_Hatto_registros_'+hoy()+'.csv', filas);
+}
+// ── Códigos QR por zona para carteles ──
+async function cargarQRLib(){ if(window.QRCode) return; await new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload=ok; s.onerror=()=>no(new Error(L('No se pudo cargar el generador de QR.','Could not load the QR generator.'))); document.head.appendChild(s); }); }
+function pintarQRHH(){
+  const zonas = ((window.KTLAYOUT&&KTLAYOUT.zonas)||[]).slice().sort((a,b)=>String(a.n).localeCompare(String(b.n)));
+  $('hh-cuerpo').innerHTML = `<div class="card"><p class="help" style="margin-top:0">${esc(L('Imprime un cartel con código QR para cada zona. Al escanearlo se abre el formulario con la zona ya elegida. El cartel general sirve para cualquier lugar.','Print a poster with a QR code for each zone. Scanning it opens the form with the zone already selected. The general poster works anywhere.'))}</p>
+    <div class="toolbar" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn-g btn-sm" type="button" onclick="document.querySelectorAll('[data-qz]').forEach(x=>x.checked=true)">${esc(L('Todas','All'))}</button><button class="btn-g btn-sm" type="button" onclick="document.querySelectorAll('[data-qz]').forEach(x=>x.checked=false)">${esc(L('Ninguna','None'))}</button>
+      <button class="btn-p btn-sm" type="button" onclick="imprimirQRHH()"><i class="fas fa-print" style="margin-right:6px"></i>${esc(L('Imprimir carteles','Print posters'))}</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:420px;overflow:auto">
+      <label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:#FFF8D6"><input type="checkbox" data-qz="" checked><b>${esc(L('Cartel general (sin zona)','General poster (no zone)'))}</b></label>
+      ${zonas.map(z=>`<label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:10px"><input type="checkbox" data-qz="${z.id}">${esc(z.n)}</label>`).join('')}</div></div>`;
+}
+async function imprimirQRHH(){
+  const sel = [...document.querySelectorAll('[data-qz]')].filter(x=>x.checked).map(x=>x.dataset.qz);
+  if(!sel.length){ toast(L('Elige al menos una zona.','Choose at least one zone.'),'err'); return; }
+  try{ await cargarQRLib(); }catch(e){ toast(e.message,'err'); return; }
+  const base = new URL('hiyari.html', location.href).href, tmp = document.createElement('div'); tmp.style.cssText='position:fixed;left:-9999px'; document.body.appendChild(tmp);
+  const carteles = sel.map(z=>{ const url = base + (z ? '?zona='+z : ''); tmp.innerHTML=''; new QRCode(tmp, {text:url, width:512, height:512, correctLevel:QRCode.CorrectLevel.M});
+    const c = tmp.querySelector('canvas'); return {z, nombre: z ? zonaNom(z) : '', url, img: c ? c.toDataURL('image/png') : (tmp.querySelector('img')||{}).src}; });
+  tmp.remove();
+  const w = window.open('', '_blank'); if(!w){ toast(L('Permite las ventanas emergentes para imprimir.','Allow pop-ups to print.'),'err'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Carteles Hiyari Hatto</title><style>@page{size:letter;margin:12mm}body{font-family:Arial,sans-serif;margin:0}
+    .c{page-break-after:always;text-align:center;padding:10mm 8mm;border:3px solid #0B1730;border-radius:16px;min-height:235mm;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between}
+    .l{background:#FFE45C;font-weight:700;font-size:20px;padding:12px;border-radius:10px}h1{font-size:44px;margin:14px 0 4px;color:#0B1730}h2{font-size:22px;color:#334155;margin:0}img.q{width:110mm;height:110mm;margin:8mm auto;display:block;image-rendering:pixelated}
+    .z{font-size:30px;font-weight:700;color:#0B1730}.p{font-size:16px;color:#334155;margin:6px 0}.u{font-size:11px;color:#64748B;word-break:break-all}</style></head><body>
+    ${carteles.map(x=>`<div class="c"><div><div class="l">¡Identifiquemos el peligro y tomemos contramedidas antes que suceda un accidente!</div><h1>Hiyari Hatto</h1><h2>¿Viste un riesgo o algo que casi causa un accidente? Repórtalo aquí</h2></div>
+      <div><img class="q" src="${x.img}" alt="Código QR">${x.nombre?`<div class="z">📍 ${esc(x.nombre)}</div>`:''}<p class="p">Escanea con la cámara de tu celular · No necesitas usuario, solo tu número de empleado</p></div><div class="u">${esc(x.url)} · SGS-FO-010</div></div>`).join('')}
+    <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
 }
 
 /* Vista «Personal e incidentes» */
@@ -2861,6 +3059,11 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
+  '0.15.13': [
+    L('Hiyari Hatto (SGS-FO-010): formulario público sin usuario (enlace, QR por zona y botón en el inicio de sesión), con folio y consulta de estatus.','Hiyari Hatto (SGS-FO-010): public form without a user (link, QR per zone and button on the login screen), with folio and status lookup.'),
+    L('Nueva ventana Hiyari Hatto para Safety: bandeja de seguimiento, dashboard con tablas dinámicas, reconocimiento y carteles QR.','New Hiyari Hatto window for Safety: follow-up inbox, dashboard with pivot tables, recognition and QR posters.'),
+    L('Reporte mensual: nueva diapositiva de Hiyari Hatto.','Monthly report: new Hiyari Hatto slide.')
+  ],
   '0.15.12': [
     L('Gráficas: la ventana con el detalle aparece a un lado de la tarjeta y ya no tapa la gráfica.','Charts: the detail window appears beside the card and no longer covers the chart.'),
     L('Tablero de incidentes: cada gráfica tiene su propio filtro (⛃ Filtro) además del menú general.','Incident dashboard: each chart has its own filter (⛃ Filter) besides the general menu.'),

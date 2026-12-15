@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Hiyari Hatto · KTMEX Safety</title>
+<meta name="theme-color" content="#0B1730">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  KTMEX Safety · Propuesta de Hiyari Hatto (SGS-FO-010) · v0.15.13
+  Página PÚBLICA: no requiere usuario. Solo puede enviar una propuesta y consultar su estatus con folio + número de empleado.
+  La URL del servidor se toma de index.html (window.SCRIPT_URL), así solo se configura en un lugar.
+  Código QR por zona: hiyari.html?zona=<id de zona del plano>
+-->
+<style>
+:root{--navy:#0B1730;--blue:#2463EB;--blue-soft:#EEF4FF;--page:#F3F6FA;--surface:#fff;--border:#DDE5EF;--text:#172033;--muted:#66758C;--ok:#15803D;--danger:#C93636;--amarillo:#FFE45C}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.top{background:var(--navy);color:#fff;padding:18px 16px 54px}
+.top .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.top img{height:34px;background:#fff;border-radius:8px;padding:4px 8px}
+.top h1{font-size:1.25rem;margin:0;line-height:1.2}.top p{margin:3px 0 0;color:#B8C4D8;font-size:.82rem}
+.lema{max-width:760px;margin:-38px auto 0;padding:0 16px}
+.lema div{background:var(--amarillo);color:#1F1A00;font-weight:700;border-radius:14px;padding:12px 16px;text-align:center;box-shadow:0 8px 24px rgba(11,23,48,.12);font-size:.95rem}
+main{max-width:760px;margin:16px auto 40px;padding:0 16px}
+.tabs{display:flex;gap:8px;margin:0 0 14px}
+.tabs button{flex:1;border:1px solid var(--border);background:#fff;border-radius:12px;padding:12px;font:600 .92rem 'DM Sans';color:var(--text);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.card h2{font-size:1rem;margin:0 0 12px;display:flex;gap:8px;align-items:center}
+.card h2 span{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blue-soft);color:var(--blue);font-size:.8rem}
+label.l{display:block;font-weight:600;font-size:.86rem;margin:12px 0 6px}
+label.l small{font-weight:400;color:var(--muted)}
+input,select,textarea{width:100%;font:500 1rem 'DM Sans';color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px 13px;background:#fff}
+textarea{min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+.ops{display:grid;gap:8px}.ops.c2{grid-template-columns:1fr 1fr}.ops.c3{grid-template-columns:repeat(3,1fr)}
+.op{position:relative}.op input{position:absolute;opacity:0;pointer-events:none}
+.op>span{display:block;border:1.5px solid var(--border);border-radius:12px;padding:12px;font-size:.9rem;cursor:pointer;background:#fff;height:100%}
+.op b{display:block;font-size:.95rem}.op small{color:var(--muted);font-size:.78rem}.op>span>span{display:block}
+.op input:checked+span{border-color:var(--blue);background:var(--blue-soft);box-shadow:0 0 0 2px rgba(36,99,235,.15)}
+.op input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.op.cl>span{display:flex;gap:10px;align-items:flex-start}.op.cl i{font-style:normal;font-weight:800;background:var(--amarillo);border-radius:8px;min-width:28px;height:28px;display:grid;place-items:center}
+.help{color:var(--muted);font-size:.8rem;margin:6px 0 0}
+.fotos{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.fotos div{position:relative}
+.fotos img{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--border)}
+.fotos button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--navy);color:#fff;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:14px 18px;font:700 1rem 'DM Sans';cursor:pointer;background:var(--blue);color:#fff;width:100%}
+.btn.sec{background:#fff;color:var(--text);border:1px solid var(--border);font-weight:600}
+.btn[disabled]{opacity:.6;cursor:wait}
+.err{background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:12px;padding:12px;margin:12px 0 0;font-size:.9rem}
+.ok{text-align:center;padding:26px 18px}.ok .folio{font:700 2rem 'DM Sans';letter-spacing:.02em;margin:10px 0;color:var(--navy)}
+.ok .ico{width:64px;height:64px;border-radius:50%;background:#DCFCE7;color:var(--ok);display:grid;place-items:center;margin:0 auto;font-size:2rem}
+.zona{display:flex;gap:8px;align-items:center;background:var(--blue-soft);color:#1D4ED8;border-radius:10px;padding:8px 12px;font-weight:600;font-size:.88rem;margin-top:8px}
+.pasos{display:flex;gap:6px;margin:14px 0}.pasos div{flex:1;text-align:center;font-size:.72rem;color:var(--muted)}
+.pasos div i{display:block;height:6px;border-radius:6px;background:#E2E8F0;margin-bottom:6px}.pasos div.on i{background:var(--blue)}.pasos div.on{color:var(--text);font-weight:600}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:.9rem}dt{color:var(--muted)}dd{margin:0}
+.trampa{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}
+.pie{text-align:center;color:var(--muted);font-size:.78rem;margin:18px 0}.pie a{color:var(--blue)}
+@media(max-width:520px){.ops.c3{grid-template-columns:1fr}.top h1{font-size:1.1rem}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><img src="reporte-ktmex-grande.png" alt="KTMEX"><div><h1>Propuesta de Hiyari Hatto</h1><p>SGS-FO-010 · No necesitas usuario</p></div></div></header>
+<div class="lema"><div>¡Identifiquemos el peligro y tomemos contramedidas antes que suceda un accidente!</div></div>
+<main>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="t-nueva" aria-selected="true" onclick="tab('nueva')">Nueva propuesta</button>
+    <button type="button" role="tab" id="t-consulta" aria-selected="false" onclick="tab('consulta')">Consultar mi folio</button>
+  </div>
+
+  <section id="p-nueva">
+    <form id="f" onsubmit="enviar(event)" novalidate>
+      <div class="card"><h2><span>1</span>¿Quién reporta?</h2>
+        <label class="l" for="numero">Número de empleado *</label>
+        <input id="numero" inputmode="numeric" autocomplete="off" maxlength="20" required>
+        <p class="help">Tu nombre no se muestra aquí; Safety lo consulta con tu número para darte seguimiento.</p>
+        <label class="l" for="departamento">Departamento <small>(si lo dejas vacío usamos el de tu registro)</small></label>
+        <select id="departamento"><option value="">—</option></select>
+        <label class="l" for="puestoTrabajo">Puesto de trabajo <small>(estación, máquina o actividad)</small></label>
+        <input id="puestoTrabajo" maxlength="120" autocomplete="off">
+      </div>
+
+      <div class="card"><h2><span>2</span>¿Qué observaste?</h2>
+        <label class="l">Estatus *</label>
+        <div class="ops c2">
+          <label class="op"><input type="radio" name="ocurrencia" value="Puede ocurrir"><span><b>Puede ocurrir</b><small>Detecté un riesgo antes de que pase algo</small></span></label>
+          <label class="op"><input type="radio" name="ocurrencia" value="Ya ocurrió"><span><b>Ya ocurrió</b><small>Pasó algo, por poco hubo un accidente</small></span></label>
+        </div>
+        <label class="l">Tipo de observación *</label>
+        <div class="ops c3">
+          <label class="op"><input type="radio" name="tipoObs" value="Acto inseguro"><span><b>Acto inseguro</b><small>Algo que hace una persona</small></span></label>
+          <label class="op"><input type="radio" name="tipoObs" value="Condición insegura"><span><b>Condición insegura</b><small>Algo del lugar, equipo o material</small></span></label>
+          <label class="op"><input type="radio" name="tipoObs" value="Mejora"><span><b>Mejora</b><small>Una idea para trabajar más seguro</small></span></label>
+        </div>
+        <label class="l" for="observacion">Observación *</label>
+        <textarea id="observacion" maxlength="1500" placeholder="Describe qué viste, qué podría pasar y a quién podría afectar."></textarea>
+        <label class="l" for="sugerencia">¿Qué propones para evitarlo? <small>(opcional)</small></label>
+        <textarea id="sugerencia" maxlength="1000" style="min-height:80px"></textarea>
+      </div>
+
+      <div class="card"><h2><span>3</span>¿Dónde?</h2>
+        <label class="l" for="zona">Zona de la planta *</label>
+        <select id="zona"><option value="">Elige la zona</option></select>
+        <div id="zona-qr" class="zona" hidden></div>
+        <label class="l" for="donde">Lugar exacto <small>(opcional si ya elegiste la zona)</small></label>
+        <input id="donde" maxlength="160" autocomplete="off" placeholder="Ej. pasillo junto a la línea A, rack 3">
+      </div>
+
+      <div class="card"><h2><span>4</span>Clasificación <small style="font-weight:400;color:var(--muted);font-size:.8rem">· ¿qué podría pasar? (opcional)</small></h2>
+        <div class="ops">
+          <label class="op cl"><input type="radio" name="clasificacion" value="A"><span><i>A</i><span><b>Muerte o incapacidad permanente</b><small>Ceguera, amputación de extremidades, etc.</small></span></span></label>
+          <label class="op cl"><input type="radio" name="clasificacion" value="B"><span><i>B</i><span><b>Incapacidad temporal</b><small>Heridas, machucones, golpes, caídas a nivel de piso, etc.</small></span></span></label>
+          <label class="op cl"><input type="radio" name="clasificacion" value="C"><span><i>C</i><span><b>Condición de tiempo perdido</b><small>Continúa con su jornada laboral</small></span></span></label>
+          <label class="op cl"><input type="radio" name="clasificacion" value="D"><span><i>D</i><span><b>Sin parar</b><small>Desastre o daño menor</small></span></span></label>
+        </div>
+        <p class="help">Si no estás seguro, déjala vacía: Safety la asigna.</p>
+      </div>
+
+      <div class="card"><h2><span>5</span>Fotos <small style="font-weight:400;color:var(--muted);font-size:.8rem">· opcional, hasta 2</small></h2>
+        <input type="file" id="foto" accept="image/*" capture="environment" style="display:none" onchange="agregarFoto(this)">
+        <button type="button" class="btn sec" onclick="document.getElementById('foto').click()">📷 Tomar o elegir foto</button>
+        <div class="fotos" id="fotos"></div>
+        <p class="help">Evita que se vean caras de personas.</p>
+      </div>
+
+      <div class="trampa" aria-hidden="true"><label>No llenar <input id="web" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn" id="btn-enviar" type="submit">Enviar propuesta</button>
+      <div class="err" id="err" role="alert" hidden></div>
+    </form>
+    <div class="card ok" id="listo" hidden>
+      <div class="ico">✓</div>
+      <h2 style="justify-content:center;margin-top:12px">¡Gracias! Recibimos tu propuesta</h2>
+      <div>Tu folio es</div><div class="folio" id="folio"></div>
+      <p class="help">Guárdalo: con tu folio y tu número de empleado puedes consultar el seguimiento en «Consultar mi folio».</p>
+      <div style="display:grid;gap:8px;margin-top:16px"><button class="btn" type="button" onclick="nueva()">Enviar otra propuesta</button><button class="btn sec" type="button" onclick="tab('consulta')">Consultar mi folio</button></div>
+    </div>
+  </section>
+
+  <section id="p-consulta" hidden>
+    <div class="card"><h2>Consulta el seguimiento</h2>
+      <form onsubmit="consultar(event)" novalidate>
+        <label class="l" for="c-folio">Folio</label><input id="c-folio" placeholder="HH-2026-0001" autocomplete="off" style="text-transform:uppercase">
+        <label class="l" for="c-numero">Número de empleado</label><input id="c-numero" inputmode="numeric" autocomplete="off">
+        <div id="mis" class="help"></div>
+        <button class="btn" id="c-btn" type="submit" style="margin-top:14px">Consultar</button>
+      </form>
+      <div class="err" id="c-err" role="alert" hidden></div>
+    </div>
+    <div class="card" id="c-res" hidden></div>
+  </section>
+  <p class="pie">KTMEX Safety · ¿Tienes usuario? <a href="index.html">Entrar al sistema</a></p>
+</main>
+<script src="layout-zonas.js?v=0.15.13"></script>
+<script>
+let URL_SRV = '';
+const FOTOS = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// La URL del servidor vive en index.html (window.SCRIPT_URL): se lee de ahí para no configurarla dos veces.
+async function servidor() {
+  if (URL_SRV) return URL_SRV;
+  const t = await (await fetch('index.html', { cache: 'no-cache' })).text();
+  const m = /window\.SCRIPT_URL\s*=\s*'([^']+)'/.exec(t);
+  if (!m) throw new Error('No se encontró la dirección del servidor.');
+  return (URL_SRV = m[1]);
+}
+async function api(data) {
+  let r;
+  try { r = await fetch(await servidor(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data), cache: 'no-store' }); }
+  catch (e) { throw new Error('No se pudo conectar. Revisa tu conexión e intenta de nuevo.'); }
+  if (!r.ok) throw new Error('El servidor respondió con error ' + r.status + '.');
+  return r.json();
+}
+function tab(t) {
+  ['nueva', 'consulta'].forEach(x => { $('p-' + x).hidden = x !== t; $('t-' + x).setAttribute('aria-selected', String(x === t)); });
+  if (t === 'consulta') { pintarMis(); if ($('numero').value && !$('c-numero').value) $('c-numero').value = $('numero').value; }
+}
+const ZONAS = ((window.KTLAYOUT && KTLAYOUT.zonas) || []).slice().sort((a, b) => String(a.n).localeCompare(String(b.n)));
+$('zona').innerHTML += ZONAS.map(z => `<option value="${z.id}">${esc(z.n)}</option>`).join('');
+const qz = Number(new URLSearchParams(location.search).get('zona'));
+if (qz && ZONAS.some(z => Number(z.id) === qz)) { $('zona').value = String(qz); $('zona-qr').hidden = false; $('zona-qr').textContent = '📍 Zona del código QR: ' + ZONAS.find(z => Number(z.id) === qz).n; }
+api({ action: 'hhOpciones' }).then(r => { if (r && r.success) $('departamento').innerHTML += r.departamentos.map(d => `<option>${esc(d)}</option>`).join(''); }).catch(() => {});
+const radio = n => { const x = document.querySelector(`input[name="${n}"]:checked`); return x ? x.value : ''; };
+function error(m, id) { const e = $(id || 'err'); e.textContent = m; e.hidden = !m; if (m) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+// Fotos: se reducen en el celular (máx. 1280 px, JPG) antes de enviarlas.
+function agregarFoto(inp) {
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  if (FOTOS.length >= 2) { error('Puedes adjuntar hasta 2 fotos.'); return; }
+  const img = new Image(), u = URL.createObjectURL(f);
+  img.onload = () => { const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    FOTOS.push(c.toDataURL('image/jpeg', 0.72)); URL.revokeObjectURL(u); pintarFotos(); };
+  img.onerror = () => error('No se pudo leer la imagen.');
+  img.src = u;
+}
+function pintarFotos() { $('fotos').innerHTML = FOTOS.map((f, i) => `<div><img src="${f}" alt="Foto ${i + 1}"><button type="button" aria-label="Quitar foto" onclick="FOTOS.splice(${i},1);pintarFotos()">✕</button></div>`).join(''); }
+async function enviar(ev) {
+  ev.preventDefault(); error('');
+  const p = { numeroEmpleado: $('numero').value.trim(), departamento: $('departamento').value, puestoTrabajo: $('puestoTrabajo').value.trim(), ocurrencia: radio('ocurrencia'), tipoObs: radio('tipoObs'),
+    observacion: $('observacion').value.trim(), sugerencia: $('sugerencia').value.trim(), zona: $('zona').value, donde: $('donde').value.trim(), clasificacion: radio('clasificacion'), fotos: FOTOS.slice(), web: $('web').value };
+  if (!p.numeroEmpleado) return error('Escribe tu número de empleado.');
+  if (!p.ocurrencia) return error('Indica si puede ocurrir o si ya ocurrió.');
+  if (!p.tipoObs) return error('Elige si es acto inseguro, condición insegura o mejora.');
+  if (p.observacion.length < 10) return error('Describe lo que observaste (mínimo 10 caracteres).');
+  if (!p.zona && !p.donde) return error('Indica dónde lo observaste.');
+  const b = $('btn-enviar'); b.disabled = true; b.textContent = 'Enviando…';
+  try {
+    const r = await api({ action: 'hhEnviar', propuesta: p });
+    if (!r.success) throw new Error(r.error || 'No se pudo enviar.');
+    try { const mis = JSON.parse(localStorage.getItem('hh-mis') || '[]'); mis.unshift(r.folio); localStorage.setItem('hh-mis', JSON.stringify(mis.slice(0, 10))); localStorage.setItem('hh-num', p.numeroEmpleado); } catch (e) {}
+    $('folio').textContent = r.folio; $('f').hidden = true; $('listo').hidden = false; window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) { error(e.message); }
+  finally { b.disabled = false; b.textContent = 'Enviar propuesta'; }
+}
+function nueva() {
+  const num = $('numero').value, dep = $('departamento').value; $('f').reset(); $('numero').value = num; $('departamento').value = dep; if (qz) $('zona').value = String(qz);
+  FOTOS.length = 0; pintarFotos(); $('f').hidden = false; $('listo').hidden = true; window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function pintarMis() {
+  let mis = []; try { mis = JSON.parse(localStorage.getItem('hh-mis') || '[]'); if (!$('c-numero').value) $('c-numero').value = localStorage.getItem('hh-num') || ''; } catch (e) {}
+  $('mis').innerHTML = mis.length ? 'Tus folios en este equipo: ' + mis.map(f => `<a href="#" onclick="$('c-folio').value='${esc(f)}';return false">${esc(f)}</a>`).join(' · ') : '';
+}
+const PASOS = ['Nuevo', 'En revisión', 'Contramedida', 'Cerrado'];
+async function consultar(ev) {
+  ev.preventDefault(); error('', 'c-err'); $('c-res').hidden = true;
+  const folio = $('c-folio').value.trim().toUpperCase(), numero = $('c-numero').value.trim();
+  if (!folio || !numero) return error('Escribe tu folio y tu número de empleado.', 'c-err');
+  const b = $('c-btn'); b.disabled = true; b.textContent = 'Consultando…';
+  try {
+    const r = await api({ action: 'hhConsultar', folio, numeroEmpleado: numero });
+    if (!r.success) throw new Error(r.error || 'No se encontró.');
+    const x = r.propuesta, i = PASOS.indexOf(x.estatus);
+    $('c-res').innerHTML = `<h2>${esc(x.folio)}</h2>
+      ${x.estatus === 'No procede' ? `<div class="zona" style="background:#F1F5F9;color:#334155">Safety la revisó y no procede como Hiyari Hatto. ¡Gracias por reportar!</div>` : `<div class="pasos">${PASOS.map((p, k) => `<div class="${k <= i ? 'on' : ''}"><i></i>${esc(p)}</div>`).join('')}</div>`}
+      <dl><dt>Recibida</dt><dd>${esc(x.creado)}</dd><dt>Estatus</dt><dd><b>${esc(x.estatus)}</b></dd>${x.clasificacion ? `<dt>Clasificación</dt><dd>${esc(x.clasificacion)}</dd>` : ''}
+      <dt>Tipo</dt><dd>${esc(x.tipoObs)}</dd><dt>Observación</dt><dd>${esc(x.observacion)}</dd>
+      ${x.contramedida ? `<dt>Contramedida</dt><dd>${esc(x.contramedida)}</dd>` : ''}${x.compromiso ? `<dt>Fecha compromiso</dt><dd>${esc(x.compromiso)}</dd>` : ''}${x.cierre ? `<dt>Cerrada</dt><dd>${esc(x.cierre)}</dd>` : ''}</dl>`;
+    $('c-res').hidden = false;
+  } catch (e) { error(e.message, 'c-err'); }
+  finally { b.disabled = false; b.textContent = 'Consultar'; }
+}
+</script>
+</body>
+</html>

@@ -86,7 +86,7 @@
     // v0.15.12: secciones elegidas por el usuario (sin lista = todas). La numeración se ajusta a lo elegido.
     const SEL = Array.isArray(D.secciones) ? new Set(D.secciones) : null, inc = k => !SEL || SEL.has(k);
     const GRUPOS = [['kpi', 'Safety KPI´s', 'Safety KPI’s', ['kpis']], ['inc', 'Safety Incidents', 'Safety incidents', ['anual', 'mensual', 'faAnio', 'faYtd', 'pdAnio', 'pdYtd']],
-      ['inv', 'Incidents Investigation', 'Incidents investigation', ['ps']], ['ps', 'Problem solving status', 'Problem solving status', ['incidentes']], ['next', 'Next Steps', 'Next steps', ['next']]];
+      ['inv', 'Incidents Investigation', 'Incidents investigation', ['ps']], ['ps', 'Problem solving status', 'Problem solving status', ['incidentes']], ['hh', 'Hiyari Hatto', 'Hiyari Hatto', ['hiyari']], ['next', 'Next Steps', 'Next steps', ['next']]];
     const num = {}; let nGrupo = 0; GRUPOS.forEach(x => { if (x[3].some(inc)) num[x[0]] = ++nGrupo; });
     const titG = k => `${num[k]}. ${GRUPOS.find(x => x[0] === k)[1]}`;
     const lbl = anios.map(String), prev = anio - 1;
@@ -97,13 +97,14 @@
     if (inc('agenda')) {
     s = pptx.addSlide({ masterName: 'KT_PORTADA' });
     s.addText('【Agenda】', { x: 0.4, y: 0.25, w: 6, h: 0.6, fontFace: 'Arial', fontSize: 28, color: '595959', isTextBox: true });
-    const ag = [{ t: 'I.   Safety Report', n: 0, b: true }].concat(GRUPOS.filter(x => num[x[0]] && x[0] !== 'next' && (x[0] !== 'ps')).map(x => ({ t: `${num[x[0]]}.  ${x[2]}`, n: 1 })));
+    const ag = [{ t: 'I.   Safety Report', n: 0, b: true }].concat(GRUPOS.filter(x => num[x[0]] && x[0] !== 'next' && x[0] !== 'ps' && x[0] !== 'hh').map(x => ({ t: `${num[x[0]]}.  ${x[2]}`, n: 1 })));
     if (num.ps) ag.push({ t: `${num.ps}.  ${GRUPOS[3][2]}`, n: 1 });
     if (num.ps) areasMes.forEach((a, i) => {
       ag.push({ t: `${num.ps}.${i + 1} ${a}`, n: 2 });
       const c = contar(porArea[a], e => CLS_EN[e._c] || e.clasificacion || 'Other');
       ordenar(c).forEach(k => { const uno = porArea[a].filter(e => (CLS_EN[e._c] || e.clasificacion) === k); ag.push({ t: `${c[k]} ${k}${uno.length === 1 && uno[0].desc ? ' [' + cortar(uno[0].desc, 45) + ']' : ''}`, n: 3 }); });
     });
+    if (num.hh) ag.push({ t: `${num.hh}.  Hiyari Hatto`, n: 1 });
     if (num.next) ag.push({ t: `${num.next}.  Next steps`, n: 1 });
     const fz = Math.max(10, Math.min(18, 18 - (ag.length - 16) * 0.45));
     const col2 = ag.length > 30, mitad = Math.ceil(ag.length / 2);
@@ -307,6 +308,33 @@
     }
 
     // ─── 12. Next steps y cierre ──────────────────────────────────
+    // v0.15.13: Hiyari Hatto (propuestas de los empleados), sin nombres
+    if (inc('hiyari')) {
+      seccion(titG('hh'));
+      const HHL = (D.det.hiyari || []), hm = HHL.filter(h => h.fecha.slice(0, 7) === pref);
+      const TIPO_EN = { 'Acto inseguro': 'Unsafe act', 'Condición insegura': 'Unsafe condition', 'Mejora': 'Improvement' };
+      const EST_EN = { 'Nuevo': 'New', 'En revisión': 'In review', 'Contramedida': 'Countermeasure', 'Cerrado': 'Closed', 'No procede': 'Not applicable' };
+      const abiertoH = h => h.estatus !== 'Cerrado' && h.estatus !== 'No procede';
+      s = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(s, `Hiyari Hatto Jan ~ ${M3} ${anio}`, `${HHL.length} proposals · ${hm.length} in ${MES}`);
+      if (!HHL.length) sinDatos(s, 0.5, 2.2, 12.3, 2, `No Hiyari Hatto proposals Jan ~ ${M3} ${anio}`);
+      else {
+        const ms = []; for (let m = 1; m <= mes; m++) ms.push(MES3[m - 1]);
+        const delM = m => HHL.filter(h => Number(h.fecha.slice(5, 7)) === m);
+        s.addChart(pptx.charts.BAR, [{ name: 'Open', labels: ms, values: ms.map((_, i) => delM(i + 1).filter(abiertoH).length) }, { name: 'Closed / N.A.', labels: ms, values: ms.map((_, i) => delM(i + 1).filter(h => !abiertoH(h)).length) }],
+          Object.assign({}, ejes, { x: 0.3, y: 1.2, w: 6.3, h: 3.1, barDir: 'col', barGrouping: 'stacked', chartColors: ['F59E0B', '16A34A'], showTitle: true, title: 'Proposals per month', titleFontSize: 13, showLegend: true, legendPos: 'b', showValue: true, dataLabelPosition: 'ctr', valAxisMinVal: 0 }));
+        const pd = contar(HHL, h => h.departamento || 'No department'), kd = ordenar(pd).slice(0, 8);
+        s.addChart(pptx.charts.BAR, [{ name: 'Proposals', labels: kd.slice().reverse(), values: kd.slice().reverse().map(k => pd[k]) }],
+          Object.assign({}, ejes, { x: 6.8, y: 1.2, w: 6.2, h: 3.1, barDir: 'bar', chartColors: ['2463EB'], showTitle: true, title: `By department (Jan ~ ${M3})`, titleFontSize: 13, showLegend: false, showValue: true, dataLabelPosition: 'outEnd', valAxisHidden: true, valGridLine: { style: 'none' }, catAxisLabelFontSize: 9 }));
+        const filas = hm.slice(0, 6);
+        if (filas.length) {
+          const hdr = ['Folio', 'Department', 'Type', 'Observation', 'Class', 'Status'].map(t => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: COL.azul } } }));
+          s.addTable([hdr].concat(filas.map(h => [h.folio, h.departamento || '—', tr(TIPO_EN, h.tipoObs), cortar(h.observacion, 110), h.clasificacion || '—', tr(EST_EN, h.estatus)])),
+            { x: 0.4, y: 4.5, w: 12.55, colW: [1.35, 1.9, 1.45, 5.65, 0.7, 1.5], fontFace: 'Calibri', fontSize: 10, color: '111827', fill: { color: 'FFFFFF' }, border: { type: 'solid', pt: 0.5, color: 'A6B4C8' }, valign: 'middle', rowH: 0.3 });
+          if (hm.length > filas.length) nota(s, `+ ${hm.length - filas.length} more in ${MES}. Full list in KTMEX Safety › Hiyari Hatto.`, 0.4, 7.0, 9, 0.3, { fontSize: 10, color: '64748B' });
+        } else nota(s, `No proposals received in ${MES}.`, 0.4, 4.6, 9, 0.4, { fontSize: 13, color: '64748B', italic: true });
+        const ab = HHL.filter(abiertoH).length; nota(s, [{ text: `Open: ${ab}   ·   Closed / N.A.: ${HHL.length - ab}`, options: { bold: true } }], 9.0, 4.15, 4, 0.3, { fontSize: 11, color: '334155', align: 'right' });
+      }
+    }
     if (inc('next')) {
     seccion(titG('next'));
     s = pptx.addSlide({ masterName: 'KT_CONTENIDO' }); T(s, 'Next steps');
@@ -322,7 +350,7 @@
 
   const SECCIONES = [['agenda', 'Agenda'], ['kpis', 'Safety KPI´s per Area (KPIs, Safety Cross y totales)'], ['anual', 'Comparativo anual (años y por cada 100 empleados)'], ['mensual', 'Incidentes por mes (año anterior vs actual)'],
     ['faAnio', 'Overall First Aid (por año y top 3)'], ['faYtd', 'First Aid Ene–mes (área, categoría y parte del cuerpo)'], ['pdAnio', 'Overall Property Damage (por año y top 5)'], ['pdYtd', 'Property Damage Ene–mes (área y categoría)'],
-    ['ps', 'Status Problem Solving'], ['incidentes', 'Diapositivas por incidente (descripción y contramedidas)'], ['next', 'Next steps'], ['cierre', 'Thank you (cierre)']];
-  root.KRM = { construir, VERSION: '0.15.12', MESES, SECCIONES };
+    ['ps', 'Status Problem Solving'], ['incidentes', 'Diapositivas por incidente (descripción y contramedidas)'], ['hiyari', 'Hiyari Hatto (propuestas del año y del mes)'], ['next', 'Next steps'], ['cierre', 'Thank you (cierre)']];
+  root.KRM = { construir, VERSION: '0.15.13', MESES, SECCIONES };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.KRM;
 })(typeof window !== 'undefined' ? window : globalThis);
