@@ -16,7 +16,7 @@
    Pega aquí la URL de la implementación de Apps Script de SAFETY
    (termina en /exec). No uses la de Facilities. */
 window.SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXDZIrRVExCbLJsJBpHI-5w6YfoRkC9of3sLmPTubmOL9nzpKcZdYjyFyza0GXSS-N/exec';
-window.FRONT_VERSION = '0.15.13';
+window.FRONT_VERSION = '0.16.0';
 </script>
 <style>
 /* ═══ Tokens y componentes (mismo sistema visual que Facilities KTMEX) ═══ */
@@ -210,14 +210,15 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
-<script src="xlsx-fill.js?v=0.15.13" charset="utf-8"></script>
-<script src="fo015-map.js?v=0.15.13" charset="utf-8"></script>
-<script src="formatos.js?v=0.15.13" charset="utf-8"></script>
-<script src="layout-zonas.js?v=0.15.13" charset="utf-8"></script>
-<script src="tablero.js?v=0.15.13" charset="utf-8"></script>
-<script src="ejercicios.js?v=0.15.13" charset="utf-8"></script>
-<script src="board.js?v=0.15.13" charset="utf-8"></script>
-<script src="reporte-mensual.js?v=0.15.13" charset="utf-8"></script>
+<script src="xlsx-fill.js?v=0.16.0" charset="utf-8"></script>
+<script src="fo015-map.js?v=0.16.0" charset="utf-8"></script>
+<script src="formatos.js?v=0.16.0" charset="utf-8"></script>
+<script src="layout-zonas.js?v=0.16.0" charset="utf-8"></script>
+<script src="tablero.js?v=0.16.0" charset="utf-8"></script>
+<script src="ejercicios.js?v=0.16.0" charset="utf-8"></script>
+<script src="board.js?v=0.16.0" charset="utf-8"></script>
+<script src="auditorias.js?v=0.16.0" charset="utf-8"></script>
+<script src="reporte-mensual.js?v=0.16.0" charset="utf-8"></script>
 </head>
 <body>
 
@@ -233,6 +234,7 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
   <button class="sb-btn" id="nav-analisis" type="button" onclick="showView('analisis')"><i class="fas fa-clipboard-check"></i>JSA y JRA</button>
   <button class="sb-btn" id="nav-eventos" type="button" onclick="showView('eventos')"><i class="fas fa-bullhorn"></i>Comunicados y alertas</button>
   <div class="sb-section">Control</div>
+  <button class="sb-btn" id="nav-auditorias" type="button" onclick="showView('auditorias')" style="display:none"><i class="fas fa-clipboard-check"></i>Auditorías de equipo</button>
   <button class="sb-btn" id="nav-hiyari" type="button" onclick="showView('hiyari')" style="display:none"><i class="fas fa-triangle-exclamation"></i>Hiyari Hatto</button>
   <button class="sb-btn" id="nav-personal" type="button" onclick="showView('personal')" style="display:none"><i class="fas fa-user-shield"></i>Personal e incidentes</button>
   <button class="sb-btn" id="nav-kpi" type="button" onclick="showView('kpi')"><i class="fas fa-chart-column"></i>Indicadores</button>
@@ -337,6 +339,7 @@ body.sb-mini #sb-collapse i{transform:rotate(180deg)}
 <div id="view-kpi" class="view"><div class="page fade" id="kpi-body"></div></div>
 <div id="view-personal" class="view"><div class="page fade" id="personal-body"></div></div>
 <div id="view-hiyari" class="view"><div class="page fade" id="hiyari-body"></div></div>
+<div id="view-auditorias" class="view"><div class="page fade" id="auditorias-body"></div></div>
 <div id="view-mcontr" class="view"><div class="page fade" id="mcontr-body" style="max-width:1400px"></div></div>
 <div id="view-contratistas" class="view"><div class="page fade" id="contratistas-body"></div></div>
 <div id="view-cursos" class="view"><div class="page fade" id="cursos-body"></div></div>
@@ -578,6 +581,8 @@ function roleCanView(v){
   if(v==='contratistas') return esCap() || esSafety() || perm('verTodo');
   if(v==='cursos') return esCap() || esSafety() || perm('verTodo') || puedeAdministrar() || (SESSION && SESSION.user && SESSION.user.rol==='admin');
   if(v==='mcontr') return veMatrizContr();
+  if(esSoloAuditor()) return v==='home' || v==='auditorias';
+  if(v==='auditorias') return veAuditoriasUI();
   if(v==='personal' || v==='hiyari') return puedePersonal();
   return ['home','matriz','analisis','eventos','kpi','editor'].includes(v);
 }
@@ -591,6 +596,9 @@ function configureRoleUI(){
   $('nav-mcontr').style.display = veMatrizContr() ? '' : 'none';
   $('nav-personal').style.display = puedePersonal() ? '' : 'none';
   $('nav-hiyari').style.display = puedePersonal() ? '' : 'none';
+  $('nav-auditorias').style.display = veAuditoriasUI() ? '' : 'none';
+  // v0.16.0: los auditores (rol auditor) solo ven Inicio y Auditorías
+  ['nav-matriz','nav-analisis','nav-eventos','nav-kpi'].forEach(id=>{ const x=$(id); if(x) x.style.display = esSoloAuditor() ? 'none' : ''; });
   $('sec-contr').style.display = (esCap()||esSafety()||perm('verTodo')||veMatrizContr()) ? '' : 'none';
   if(soloIngles()){ LANG='en'; $('lang-switch').style.display='none'; }
   else $('lang-switch').style.display='flex';
@@ -610,6 +618,7 @@ const MODULOS = [
   {v:'matriz', ico:'fa-table-cells', color:'#2463EB', bg:'#EEF4FF', titulo:'Matriz de riesgos', texto:'Peligros, evaluación y contramedidas acordadas por el equipo de Safety, con un solo criterio.'},
   {v:'analisis', ico:'fa-clipboard-check', color:'#12805C', bg:'#ECFDF5', titulo:'JSA y JRA', texto:'Análisis de riesgo que se llena desde la matriz y genera el formato oficial para firma.'},
   {v:'eventos', ico:'fa-bullhorn', color:'#D97706', bg:'#FFFBEB', titulo:'Comunicados y alertas', texto:'Comunicados de incidentes y alertas de actos inseguros, listos para imprimir.'},
+  {v:'auditorias', ico:'fa-clipboard-check', color:'#0F766E', bg:'#ECFDF5', titulo:'Auditorías de equipo', texto:'Auditorías de grúa viajera, Die Car, montacargas y tugger con firmas, operadores autorizados y dashboard.'},
   {v:'hiyari', ico:'fa-triangle-exclamation', color:'#A16207', bg:'#FEFCE8', titulo:'Hiyari Hatto', texto:'Propuestas de los empleados (sin usuario), seguimiento de Safety y dashboard con tablas dinámicas.'},
   {v:'personal', ico:'fa-user-shield', color:'#B45309', bg:'#FFFBEB', titulo:'Personal e incidentes', texto:'Lista de personal y registro confidencial de las personas que han tenido incidentes o alertas.'},
   {v:'kpi', ico:'fa-chart-column', color:'#7C3AED', bg:'#F5F3FF', titulo:'Indicadores', texto:'Gráficas de eventos por mes, área y tipo, y el plano de la planta.'},
@@ -643,6 +652,7 @@ function showView(v){
   if(v==='kpi') cargarKPI();
   if(v==='personal') cargarPersonalVista();
   if(v==='hiyari') cargarHiyari();
+  if(v==='auditorias' && window.AUD) AUD.abrir();
   if(v==='contratistas') cargarContratistas();
   if(v==='mcontr') cargarMatrizContr();
   if(v==='cursos') cargarCursos();
@@ -973,6 +983,9 @@ const perm = p => !!(BOOT && BOOT.permisos && (BOOT.permisos.lista||[]).includes
 const esGestor = () => perm('comunicados');    // emite comunicados y alertas
 // v0.15.12: lista de personal y registro de personas con incidentes (confidencial)
 const puedePersonal = () => esGestor() || perm('verTodo') || puedeAdministrar() || !!(SESSION && SESSION.user && SESSION.user.rol==='admin');
+// v0.16.0: auditorías de equipo móvil
+const esSoloAuditor = () => !!(SESSION && SESSION.user && SESSION.user.rol==='auditor');
+const veAuditoriasUI = () => perm('auditar') || perm('auditoriasAdmin') || perm('verTodo') || esSafety() || puedeAdministrar() || !!(SESSION && SESSION.user && SESSION.user.rol==='admin');
 L('Personal e incidentes','Personnel and incidents'); L('Lista de personal y registro confidencial de las personas que han tenido incidentes o alertas.','Personnel list and confidential register of people who have had incidents or alerts.');
 const esSafety = () => perm('revisar');        // revisa riesgos y actividades, aprueba JSA/JRA
 const esCap = () => perm('capacitacion');      // capacitación, contratistas y DC-3
@@ -3059,6 +3072,11 @@ document.addEventListener('click', e=>{ const el = e.target; if(el && el.tagName
    Revisa cada 15 minutos (y al volver a la pestaña) si index.html publicado trae otra FRONT_VERSION.
    Para cada versión nueva, agrega sus novedades en NOVEDADES: se muestran una vez después de actualizar. */
 const NOVEDADES = {
+  '0.16.0': [
+    L('Nueva ventana «Auditorías de equipo»: grúa viajera, Die Car, montacargas y tugger, capturadas por pasos con usuario, firmas y fotos; funciona sin conexión y envía después.','New «Equipment audits» window: overhead crane, die car, forklift and tugger, captured step by step with a user, signatures and photos; works offline and sends later.'),
+    L('El encargado de auditorías edita las preguntas (con importación desde Excel), marca puntos críticos, autoriza operadores con vigencia de licencia y DC-3 y crea usuarios auditores.','The audit lead edits questions (with Excel import), marks critical items, authorizes operators with license and DC-3 expiry dates and creates auditor users.'),
+    L('Dashboard de auditorías con tabla dinámica, puntos que más fallan e impresión de cada auditoría.','Audit dashboard with pivot table, most failed items and printing of each audit.')
+  ],
   '0.15.13': [
     L('Hiyari Hatto (SGS-FO-010): formulario público sin usuario (enlace, QR por zona y botón en el inicio de sesión), con folio y consulta de estatus.','Hiyari Hatto (SGS-FO-010): public form without a user (link, QR per zone and button on the login screen), with folio and status lookup.'),
     L('Nueva ventana Hiyari Hatto para Safety: bandeja de seguimiento, dashboard con tablas dinámicas, reconocimiento y carteles QR.','New Hiyari Hatto window for Safety: follow-up inbox, dashboard with pivot tables, recognition and QR posters.'),
